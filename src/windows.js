@@ -101,5 +101,7 @@ export function makeWindows(THREE, font, scene) {
     if (now !== state.hover) { if (state.hover) lit(state.hover, false); if (now && now !== 'window') lit(now, true); state.hover = now; }
     return now;
   }
-  return { open, close, aim, update, state };
+  // where the open window is, and its size (for the Water style's burst)
+  const current = () => (win ? { pos: win.position.clone(), quat: win.quaternion.clone(), w: win.children[0].scale.x, h: win.children[0].scale.y } : null);
+  return { open, close, aim, update, current, state };
 }

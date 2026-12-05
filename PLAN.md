@@ -45,4 +45,13 @@ Decided along the way:
   Hangar, matched with VR Portal's from four directions; and the refresh fetches every file (tests/parts.test.cjs
   fails if one is left out), since the phone kept an old surroundings.js. 0.5.3: the Notebook (VR Portal's
   29-notebook.js and 30-inkworld.js copied unchanged into src/vrportal/ and run in the drawing thread; only the
-  paper's shader rewritten), matched with VR Portal's from four directions. Still to come: and the tile styles (Glass, Paper, Neon, Colour, Plain, Studio, Water, Notebook).
+  paper's shader rewritten), matched with VR Portal's from four directions.
+- 0.6.0: the tiles and VR Portal's eight styles, drawn by VR Portal's own parts (src/vrportal/: 01, 13, 14, 15, 26,
+  27, 28, 29, and 06-home-card.js, the lines of 06-home.js that draw a tile, word for word), loaded by
+  src/vrportal-parts.js. Each style's tile picture matches VR Portal's real engine to within 1 of 255. Sizes as VR
+  Portal's (15 by 10.5 degrees); the ring aims by a ray against the tiles; the aimed tile wears VR Portal's outline.
+  One tile is redrawn a picture after a change of style; every style is drawn once before Start (the browser
+  prepares each new kind of effect the first time, which held the view 80 ms). The Water style's moving
+  water and its burst: 28-water.js's two shaders rewritten in TSL (src/water.js), one material for all vials with each
+  tile's values read per tile; the same shapes and motion as VR Portal's, a little brighter (see-through colours mix
+  in linear light here). Left for later: windows in each style's colours (they keep Glass's).

@@ -7,16 +7,14 @@
 // 2.72.0 (commit 6f6f381). They are run here as they are, with a drawing surface that works in a background thread in
 // place of the page's (OffscreenCanvas). Only the paper is new: VR Portal draws it with a WebGL shader, which WebGPU
 // cannot run, so its arithmetic is rewritten below in three.js's shading language (TSL), number for number.
-// loadInkWorld(THREE) -> { material, attach(sphere, on), update(opacity, ms) }
+// loadInkWorld(THREE, VRE) -> { material, attach(sphere, on), update(opacity, ms) }   VRE: VR Portal's parts, if already loaded
 
 const H0 = -0.70, H1 = 0.84; // (the band of ink, as heights on a drum of radius 1: as in 30-inkworld.js)
 
-export async function loadInkWorld(THREE) {
-  const VRE = {}, document = { createElement: () => new OffscreenCanvas(1, 1) }; /* (all the code asks of the page) */
-  for (const f of ['29-notebook.js', '30-inkworld.js']) {
-    const src = await (await fetch(new URL('./vrportal/' + f, import.meta.url))).text();
-    new Function('VRE', 'THREE', 'document', src)(VRE, THREE, document);
-  }
+import { loadVRPortal } from './vrportal-parts.js';
+
+export async function loadInkWorld(THREE, VRE) {
+  if (!VRE || !VRE.inkWorld) VRE = await loadVRPortal(THREE, {}, () => {}, ['29-notebook.js', '30-inkworld.js']);
   const ink = VRE.inkWorld, old = ink.make(), tex = old.uniforms.uInk.value; old.dispose(); /* (its WebGL material is made only to get the picture of ink it carries) */
   // the paper, the faint blue rules and the ink, worked out for each point as VR Portal's shader does. Its numbers are
   // screen colours, mixed as screen colours, and turned into linear light at the end for three.js to turn back.

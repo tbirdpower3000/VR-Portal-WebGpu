@@ -7,10 +7,14 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.w
 import { makeFont } from './text.js';
 import { makeWindows } from './windows.js';
 import { makeSurroundings } from './surroundings.js';
+import { makeTiles } from './tiles.js';
+import { makeWater } from './water.js';
+import { loadVRPortal } from './vrportal-parts.js';
 
 const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
-let surr = null, saved = {}; /* (the surroundings, and the choices VR Portal saved) */
+let surr = null, saved = {}, NAMES = [], VREP = null, tilesApi = null, waterApi = null, vrErr = ''; /* (VREP: VR Portal's own drawing code, loaded; tilesApi: the tiles drawn by it) */
+ /* (the surroundings, and the choices VR Portal saved) */
 let rot = 0; /* (a quarter turn, in degrees, when the page stays upright but the phone is on its side: the camera's picture comes upright to the page, so it is turned back) */
 let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = -1, backend = '';
 let lastFrame = null, frames = 0, camFrames = 0, picAspect = 0.5625;
@@ -26,13 +30,6 @@ const coreReady = WebAssembly.instantiateStreaming(fetch(new URL('../wasm/portal
 const predicted = new THREE.Quaternion();
 const raf = typeof self.requestAnimationFrame === 'function' ? (f) => self.requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16);
 
-function tileTexture(name, i, lit) {
-  const c = new OffscreenCanvas(256, 360), g = c.getContext('2d');
-  g.fillStyle = lit ? '#ffd88a' : 'hsl(' + ((i * 37) % 360) + ',36%,28%)'; g.beginPath(); g.roundRect(6, 6, 244, 348, 30); g.fill();
-  g.fillStyle = lit ? '#1b1300' : 'rgba(255,255,255,0.92)'; g.beginPath(); g.arc(128, 132, 60, 0, 7); g.fill();
-  g.fillStyle = lit ? '#1b1300' : '#ffffff'; g.font = '600 34px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(name, 128, 292);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 
 function build(names) {
   scene = new THREE.Scene();
@@ -43,12 +40,8 @@ function build(names) {
   back.renderOrder = -20; back.position.z = -90; cam.add(back);
   // (step 5) what is round you: the room, dimmed, a scene, or black (VR Portal's own dial and scenes)
   surr = makeSurroundings(THREE, scene, back); surr.choose(saved.scene || 'sky'); surr.dark(!!saved.dark); surr.set(+saved.value || 0);
-  // the tiles: rows of seven on a curve 1.5 m round you, 16.2 degrees apart, each a picture of its own
-  tiles = new THREE.Group(); scene.add(tiles);
-  names.forEach((n, i) => { const row = Math.floor(i / 7), col = i % 7, yaw = (col - 3) * 16.2 * D, pitch = (1 - row) * 15.2 * D, R = 1.5;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.295), new THREE.MeshBasicMaterial({ map: tileTexture(n, i, false), transparent: true }));
-    m.position.set(Math.sin(yaw) * Math.cos(pitch) * R, Math.sin(pitch) * R, -Math.cos(yaw) * Math.cos(pitch) * R); m.lookAt(0, 0, 0); /* (the first of a row on the left) */
-    m.userData = { name: n, i, plain: m.material.map, lit: null }; tiles.add(m); });
+  // the tiles: made before Start, each drawn by VR Portal's own code in the style in use (setupTiles, tiles.js)
+  tiles = new THREE.Group(); scene.add(tiles); NAMES = names;
   // the pointer: a ring in the middle of the view, 1.25 m ahead
   ring = new THREE.Mesh(new THREE.RingGeometry(0.010, 0.014, 40), new THREE.MeshBasicMaterial({ color: 0xffd88a, depthTest: false, transparent: true }));
   ring.renderOrder = 30; ring.position.z = -1.25; cam.add(ring);
@@ -66,7 +59,7 @@ function placeHand() {
   if (pinch && !wasPinch) {
     if (wins && wins.state.hover === 'close') wins.close();
     else if (wins && wins.state.hover && wins.state.hover !== 'window') choose(wins.state.hover);
-    else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (wins) wins.open(appFor(pickName), predicted); }
+    else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (wins) { wins.open(appFor(pickName), predicted); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
   }
   wasPinch = pinch;
 }
@@ -156,8 +149,9 @@ const fwd = new THREE.Vector3(), to = new THREE.Vector3(), origin = new THREE.Ve
 
 // (step 3) the windows, and the sharp letters they are written in; made once the Rust part is in (it makes the letters' distance field)
 let font = null, wins = null, APPS = [], fontErr = '';
+// VR Portal's own list of apps: each one's icon, colour and short description (waited for by the tiles, 4 s at most)
+const appsReady = Promise.race([fetch('https://tbirdpower3000.github.io/VR-Portal/apps.json').then((r) => r.json()).then((j) => { APPS = j.apps || []; }, () => {}), new Promise((r) => setTimeout(r, 4000))]);
 async function startWindows() {
-  fetch('https://tbirdpower3000.github.io/VR-Portal/apps.json').then((r) => r.json()).then((j) => { APPS = j.apps || []; }, () => {}); /* (VR Portal's own list: each app's short description; not waited for) */
   try { await coreReady; } catch (e) {}
   try { font = await makeFont(THREE, core); wins = makeWindows(THREE, font, scene); wins.open(surroundingsApp(), predicted, true); } catch (e) { fontErr = (e && e.message) || String(e); }
 }
@@ -168,6 +162,7 @@ function surroundingsApp() { const s = surr.state, v = s.value, scn = surr.label
     { id: 'scene', label: 'Scene', selected: !s.dark && v === 1 }, { id: 'black', label: 'Black', selected: s.dark },
     { id: 'next', label: scn, wide: true }] }; }
 function choose(id) {
+  if (wins.state.app === 'Settings' && id.startsWith('style:')) { VREP.setStyle(id.slice(6)); tilesApi.restyle(); const app = settingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true); return; } /* (VR Portal's setStyle saves it as vrStyle, as there) */
   if (wins.state.app !== 'Surroundings') return;
   if (id === 'room' || id === 'dim' || id === 'scene') { surr.dark(false); surr.set(id === 'room' ? 0 : id === 'dim' ? 0.5 : 1); }
   else if (id === 'black') surr.dark(true);
@@ -175,15 +170,13 @@ function choose(id) {
   self.postMessage({ save: { vrHomeSurround: surr.state.value, vrHomeDark: surr.state.dark, vrHomeBackdrop: surr.state.now } }); /* (the page keeps them: VR Portal's own settings) */
   const app = surroundingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true);
 }
-function appFor(name) { if (name === 'Surroundings' && surr) return surroundingsApp();
+function appFor(name) { if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
   const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
-  fwd.set(0, 0, -1).applyQuaternion(predicted); let best = -1, bestA = 4.5 * D;
-  if (wins && wins.state.open) { ray.set(origin, fwd); if (wins.aim(ray)) bestA = -1; } /* (the ring on an open window: no tile behind it lights) */
-  tiles.children.forEach((m, i) => { to.copy(m.position).normalize(); const a = fwd.angleTo(to); if (a < bestA) { bestA = a; best = i; } });
-  if (best === aimed) return; const was = tiles.children[aimed]; if (was) was.material.map = was.userData.plain;
-  const now = tiles.children[best]; if (now) { if (!now.userData.lit) now.userData.lit = tileTexture(now.userData.name, now.userData.i, true); now.material.map = now.userData.lit; } aimed = best;
+  fwd.set(0, 0, -1).applyQuaternion(predicted); ray.set(origin, fwd);
+  const onWin = !!(wins && wins.state.open && wins.aim(ray)); /* (the ring on an open window: no tile behind it is aimed at) */
+  aimed = tilesApi ? tilesApi.aim(ray, onWin) : -1;
 }
 
 // both eyes, through the lens fitting or side by side
@@ -198,15 +191,32 @@ function renderFrame(fitted) {
 // Before Start: everything made and drawn once, out of sight behind the start page, both with and without the lens
 // fitting, with a stand-in camera picture (so the camera's own first picture needs no new graphics-chip program), the
 // hand's dots and a window. Then nothing is drawn until Start.
+// (step 5, the styles) VR Portal's own drawing code, loaded once; the tiles drawn by it in the style in use. Its
+// typefaces are waited for (a few seconds at most), as VR Portal draws its tiles again once they arrive.
+async function setupTiles() {
+  try {
+    VREP = await loadVRPortal(THREE, { vrStyle: saved.style || 'glass' }, (k, v) => self.postMessage({ save: { [k]: v } }));
+    await Promise.race([VREP.type.ready, new Promise((r) => setTimeout(r, 4000))]);
+    await appsReady;
+    scene.remove(tiles); tilesApi = makeTiles(THREE, VREP, scene, NAMES.map(appObj)); tiles = tilesApi.group; tilesApi.warmStyles(); tilesApi.drawAll(); waterApi = makeWater(THREE, VREP, tilesApi, scene);
+  } catch (e) { vrErr = (e && e.message) || String(e); }
+}
+// an app as VR Portal lists it (its icon and colour), for its tile
+function appObj(name) { const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name)); return a ? Object.assign({}, a, { name: a.name }) : { name, icon: name[0], color: '#35507a' }; }
+// the Settings window: VR Portal's eight styles, the one in use marked
+function settingsApp() { return { name: 'Settings', about: 'How the tiles look: VR Portal' + String.fromCharCode(8217) + 's styles, shared with it.', buttons: VREP.styleNames.map((n) => ({ id: 'style:' + n, label: VREP.styles[n].label, selected: n === VREP.styleName })) }; }
+
 async function prime() {
-  const t0 = performance.now(); await startWindows();
+  const t0 = performance.now(); await setupTiles(); await startWindows();
   try { const c = new OffscreenCanvas(64, 36), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 36); setPicture(new VideoFrame(c, { timestamp: 0 })); camFrames = 0; } catch (e) {}
   handPts.visible = true; cam.quaternion.copy(predicted); cam.updateMatrixWorld();
-  try { await surr.loadInk(); } catch (e) { surr.state.inkErr = (e && e.message) || String(e); } /* (the Notebook's picture of ink) */
+  try { await surr.loadInk(VREP); } catch (e) { surr.state.inkErr = (e && e.message) || String(e); } /* (the Notebook's picture of ink) */
   const was = surr.state.wanted, wasV = surr.state.value, wasDark = surr.state.dark; surr.dark(false);
   for (const n of surr.names) { surr.choose(n); surr.set(0.75); renderFrame(true); renderFrame(false); } /* (each scene once, half over the room, so choosing one later needs no new program) */
   surr.choose(was); surr.dark(wasDark); surr.set(wasV);
+  if (waterApi) { waterApi.meshes.forEach((m) => { m.visible = true; }); waterApi.flood.visible = true; } /* (the Water style's water and burst drawn once too) */
   renderFrame(!lens.on); renderFrame(lens.on); /* (the other way first: the one in use is left on the screen) */
+  if (waterApi) { const on = VREP.styleName === 'water'; waterApi.meshes.forEach((m) => { m.visible = on; }); waterApi.state.on = on; waterApi.flood.visible = false; }
   handPts.visible = false; if (wins && wins.state.warm) wins.close();
   try { bench = going ? null : await gpuBench(); } catch (e) { bench = null; } /* (not once Start has come: it would hold up the view) */
   self.postMessage({ primed: true, ms: performance.now() - t0, bench });
@@ -226,21 +236,21 @@ async function gpuBench() {
 }
 
 function draw(now) {
-  raf(draw); surr.tick(performance.now());
+  raf(draw); surr.tick(performance.now()); if (tilesApi) tilesApi.step();
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
-  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand();
+  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed);
   tiles.children.forEach((m, i) => { const s = i === aimed && performance.now() - pickAt < 300 && pickName === m.userData.name ? 1.18 : 1; m.scale.setScalar(s); });
   const t0 = performance.now(); renderFrame(lens.on);
   draws.push(performance.now() - t0); frames++;
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, tiles: tilesApi ? { water: waterApi ? { on: waterApi.state.on, bursts: waterApi.state.bursts } : null, style: VREP.style.label, drawn: tilesApi.state.drawn, ms: Math.round(tilesApi.state.ms), worst: Math.round(tilesApi.state.worst || 0), outlineMs: Math.round(tilesApi.state.outlineMs || 0), face: VREP.type.loaded ? 'Inter' : 'the phone' + String.fromCharCode(8217) + 's own' } : vrErr ? { error: vrErr } : null, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.canvas) {
-    saved = m.surround || {}; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
+    saved = Object.assign({}, m.surround || {}, { style: m.style }); W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
@@ -253,6 +263,7 @@ self.onmessage = async (e) => {
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame) { if (back) setPicture(m.frame); else if (m.frame.close) m.frame.close(); } /* (a picture that came before the room was built is let go at once) */
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
-  if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); if (m.test.choose) choose(m.test.choose); } /* (for the checks) */
+  if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); if (m.test.choose) choose(m.test.choose);
+    if (m.test.tile != null && tilesApi) { if (m.test.style) { VREP.setStyle(m.test.style); tilesApi.draw(m.test.tile); } tilesApi.group.children[m.test.tile].material.map.image.convertToBlob().then((b) => b.arrayBuffer()).then((buf) => self.postMessage({ testTile: buf }, [buf])); } } /* (for the checks) */
   if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; }; /* (the hand thread talks to this one directly) */
 };

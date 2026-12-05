@@ -29,11 +29,18 @@ The fifth step brings VR Portal's surroundings across. The Surroundings tile cho
 scene in its place, or black. The scenes so far are VR Portal's still Sky, its moving Waves in three palettes
 (Tide, Heather, Ember), its Hangar, a workshop hall, and its Notebook, the scene drawn in pen on a ruled page with a
 boat and gulls that move; Waves, the Hangar and the Notebook's paper are rewritten in three.js's shading language,
-and the Notebook's drawing is VR Portal's own code. Drawn side by side with VR Portal's own, each matches it to within one step of colour. The choices are
+and the Notebook's drawing is VR Portal's own code.
+
+The tiles are VR Portal's too: each is drawn by VR Portal's own code in one of its eight styles (Glass, Paper,
+Neon, Colour, Plain, Studio, Water, Notebook), chosen in the Settings window and shared with VR Portal. Drawn side by
+side with VR Portal's own engine, every style matches it. The Water style's water moves as in VR Portal: it sloshes as
+you turn, ripples when aimed at, and bursts over the window when a tile opens. Drawn side by side with VR Portal's own, each matches it to within one step of colour. The choices are
 shared with VR Portal.
 
 ## Versions
 
+- 0.6.0: VR Portal's tiles and its eight styles, drawn by VR Portal's own code; the style is chosen in the Settings
+  window and shared with VR Portal, the Water style's water moving as there. Step 5 done.
 - 0.5.3: VR Portal's Notebook scene, its drawing made by VR Portal's own code, its boat and gulls moving as there.
 - 0.5.2: VR Portal's Hangar scene. "Get the newest version" now refreshes every file of the page (it missed the
   newer ones, so the mended Sky could stay black on a phone), and a new version fetches every file afresh once by itself.

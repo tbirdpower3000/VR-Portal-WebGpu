@@ -134,7 +134,7 @@ export function makeSurroundings(THREE, scene, back) {
     dark(on) { state.dark = !!on; api.set(state.value); },
     choose(n) { state.wanted = n; state.now = SCENES.includes(n) && (n !== 'notebook' || ink) ? n : 'tide'; sphere.material = matFor(state.now); if (ink) ink.attach(sphere, state.now === 'notebook'); api.set(state.value); },
     // the Notebook's picture of ink, drawn once by VR Portal's own code (a few hundred milliseconds): before Start
-    async loadInk() { const t = performance.now(); ink = await loadInkWorld(THREE); state.inkMs = Math.round(performance.now() - t); if (state.wanted === 'notebook') api.choose('notebook'); },
+    async loadInk(VRE) { const t = performance.now(); ink = await loadInkWorld(THREE, VRE); state.inkMs = Math.round(performance.now() - t); if (state.wanted === 'notebook') api.choose('notebook'); },
     next() { api.choose(SCENES[(SCENES.indexOf(state.now) + 1) % SCENES.length]); return state.now; },
     // each picture: Waves drifts by the clock, and only while it is in view
     tick(ms) { const m = sphere.material; if (!sphere.visible || !m || !m.userData) return;
