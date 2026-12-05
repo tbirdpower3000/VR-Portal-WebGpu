@@ -22,9 +22,10 @@ export function makeWebcam(THREE, cam) {
   const api = {
     state: st, sign,
     app() {
-      if (st.asking) return { name: 'Webcam', about: 'A PC wants to watch. Allow? It will see ' + (st.show === 'view' ? 'what you see.' : 'the camera.'), buttons: [{ id: 'cam:refuse', label: 'Refuse' }, { id: 'cam:allow', label: 'Allow' }] };
+      const big = st.code ? 'Webcam: code ' + st.code.slice(0, 3) + ' ' + st.code.slice(3) : 'Webcam'; /* (the code in the title's larger letters, in every state: the owner could not see it on its own line, 5 Dec 2026) */
+      if (st.asking) return { name: 'Webcam', title: big, width: 44, about: 'A PC wants to watch. Allow? It will see ' + (st.show === 'view' ? 'what you see.' : 'the camera.'), buttons: [{ id: 'cam:refuse', label: 'Refuse' }, { id: 'cam:allow', label: 'Allow' }] };
       const on = st.state !== 'off' && st.state !== 'error', code = st.code ? st.code.slice(0, 3) + ' ' + st.code.slice(3) : '(made at Start)';
-      return { name: 'Webcam', width: 44, about: WORD[st.state] + (st.state === 'error' ? ' ' + st.err : '') + '\nCode: ' + code + '\nOn the PC open:\n' + (st.address || 'tbirdpower3000.github.io/VR-Portal/webcam.html').replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace('/', '\n/') + '\nShowing: ' + (st.show === 'view' ? 'what you see' : 'the camera'),
+      return { name: 'Webcam', title: big, width: 44, about: WORD[st.state] + (st.state === 'error' ? ' ' + st.err : '') + '\nCode: ' + code + '\nOn the PC open:\n' + (st.address || 'tbirdpower3000.github.io/VR-Portal/webcam.html').replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace('/', '\n/') + '\nShowing: ' + (st.show === 'view' ? 'what you see' : 'the camera'),
         buttons: [{ id: 'cam:go', label: on ? 'Stop sending' : 'Start sending', selected: on, wide: true }, { id: 'cam:show', label: st.show === 'view' ? 'Show: what you see' : 'Show: the camera', wide: true }, { id: 'cam:new', label: 'New code', wide: true }] };
     },
     choose(id) {
