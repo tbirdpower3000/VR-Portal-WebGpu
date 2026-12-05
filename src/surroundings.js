@@ -7,9 +7,10 @@
 //           that lightens toward a level horizon, and three soft bands of light that drift very slowly. Here written
 //           in three.js's shading language (TSL), so WebGPU draws it; the same arithmetic, number for number.
 //   Hangar  VR Portal's workshop hall (19-hangar.js), also in TSL, number for number.
+//   Notebook  VR Portal's ink world, drawn by VR Portal's own code (inkworld.js); made once, before Start (loadInk).
 // The choices are VR Portal's own saved settings (vrHomeSurround, vrHomeDark, vrHomeBackdrop): the same site, so a
-// choice made in either is the choice in both. A scene VR Portal has and this does not yet (the notebook worlds)
-// shows as Waves, Tide, and says so.
+// choice made in either is the choice in both. A scene this does not have (or the Notebook before it is made) shows
+// as Waves, Tide, and says so.
 // makeSurroundings(THREE, scene, back) -> { set(v), dark(on), choose(name), next(), tick(ms), label(), state }
 
 const D = Math.PI / 180;
@@ -20,7 +21,8 @@ const PAL = {
 };
 // (every wave's speed is a whole multiple of 0.005 a second: after 400 pi seconds, about 21 minutes, all are back where they began)
 const PERIOD = 400 * Math.PI, SPEEDS = [0.05, 0.04, 0.03, 0.06];
-export const SCENES = ['sky', 'tide', 'heather', 'ember', 'hangar']; /* (VR Portal's order) */
+import { loadInkWorld } from './inkworld.js';
+export const SCENES = ['sky', 'tide', 'heather', 'ember', 'hangar', 'notebook']; /* (VR Portal's order) */
 
 // VR Portal's still sky, painted by its own code (the same random sequence, so the same stars)
 export function skyTexture(THREE) {
@@ -114,11 +116,12 @@ export function makeSurroundings(THREE, scene, back) {
   sphere.renderOrder = -10; sphere.frustumCulled = false; sphere.visible = false; scene.add(sphere);
   const mats = {};
   const skyMat = () => mats.sky || (mats.sky = new THREE.MeshBasicMaterial({ map: skyTexture(THREE), side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false }));
-  const matFor = (n) => (n === 'sky' ? skyMat() : mats[n] || (mats[n] = n === 'hangar' ? hangarMaterial(THREE) : wavesMaterial(THREE, n)));
+  let ink = null;
+  const matFor = (n) => (n === 'sky' ? skyMat() : n === 'notebook' ? (ink ? ink.material : matFor('tide')) : mats[n] || (mats[n] = n === 'hangar' ? hangarMaterial(THREE) : wavesMaterial(THREE, n)));
   const setOpacity = (o) => { const m = sphere.material; if (!m) return; if (m.userData && m.userData.opacity) m.userData.opacity.value = o; else m.opacity = o; };
   const api = {
     state, names: SCENES,
-    label: (n = state.now) => (n === 'sky' ? 'Sky' : n === 'hangar' ? 'Hangar' : 'Waves, ' + PAL[n].label),
+    label: (n = state.now) => (n === 'sky' ? 'Sky' : n === 'hangar' ? 'Hangar' : n === 'notebook' ? 'Notebook' : 'Waves, ' + PAL[n].label),
     // 0 the room as the camera sees it, 0.5 the room dimmed, 1 the scene in its place (VR Portal's own blend)
     set(v) {
       state.value = v = Math.max(0, Math.min(1, v));
@@ -129,10 +132,13 @@ export function makeSurroundings(THREE, scene, back) {
       if (state.dark) { sphere.visible = false; back.visible = false; }
     },
     dark(on) { state.dark = !!on; api.set(state.value); },
-    choose(n) { state.wanted = n; state.now = SCENES.includes(n) ? n : 'tide'; sphere.material = matFor(state.now); api.set(state.value); },
+    choose(n) { state.wanted = n; state.now = SCENES.includes(n) && (n !== 'notebook' || ink) ? n : 'tide'; sphere.material = matFor(state.now); if (ink) ink.attach(sphere, state.now === 'notebook'); api.set(state.value); },
+    // the Notebook's picture of ink, drawn once by VR Portal's own code (a few hundred milliseconds): before Start
+    async loadInk() { const t = performance.now(); ink = await loadInkWorld(THREE); state.inkMs = Math.round(performance.now() - t); if (state.wanted === 'notebook') api.choose('notebook'); },
     next() { api.choose(SCENES[(SCENES.indexOf(state.now) + 1) % SCENES.length]); return state.now; },
     // each picture: Waves drifts by the clock, and only while it is in view
     tick(ms) { const m = sphere.material; if (!sphere.visible || !m || !m.userData) return;
+      if (m.userData.ink) { ink.update(m.userData.opacity.value, ms); state.inked = (state.inked || 0) + 1; return; } /* (the boat and gulls move by the clock) */
       if (m.userData.glow) { m.userData.glow.value = 1 + 0.02 * Math.sin((ms / 1000) * (2 * Math.PI / 32)); state.hall = (state.hall || 0) + 1; return; } /* (the Hangar's lights breathe: too little and too slow to be seen as a flicker) */
       if (!m.userData.phase) return; state.ticks++; const t = ((ms / 1000) % PERIOD + PERIOD) % PERIOD; m.userData.phase.value.set(...SPEEDS.map((k) => (t * k) % (2 * Math.PI))); },
     // every scene's material, for drawing once before Start (so choosing one later needs no new graphics-chip program)

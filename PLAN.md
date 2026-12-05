@@ -43,5 +43,6 @@ Decided along the way:
   a choice changes the window in place (a new material each time cost 27 to 40 ms). 0.5.1: the Sky was black (a
   sphere flipped by a scale of -1 has its inside hidden by WebGPU; the picture is flipped instead). 0.5.2: the
   Hangar, matched with VR Portal's from four directions; and the refresh fetches every file (tests/parts.test.cjs
-  fails if one is left out), since the phone kept an old surroundings.js. Still to come: the
-  notebook worlds, and the tile styles (Glass, Paper, Neon, Colour, Plain, Studio, Water, Notebook).
+  fails if one is left out), since the phone kept an old surroundings.js. 0.5.3: the Notebook (VR Portal's
+  29-notebook.js and 30-inkworld.js copied unchanged into src/vrportal/ and run in the drawing thread; only the
+  paper's shader rewritten), matched with VR Portal's from four directions. Still to come: and the tile styles (Glass, Paper, Neon, Colour, Plain, Studio, Water, Notebook).
