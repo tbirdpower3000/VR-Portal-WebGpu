@@ -1,0 +1,32 @@
+# VR Portal (WebGPU)
+
+A rebuild of [VR Portal](https://github.com/tbirdpower3000/VR-Portal), the phone VR home screen, drawn with WebGPU and
+built so the view never waits for anything else the phone is doing.
+
+Site: https://tbirdpower3000.github.io/VR-Portal-WebGpu/
+
+## Status
+
+Early work in progress. VR Portal itself is unchanged and remains the version to use.
+
+The first step draws the room, the tiles and the pointer with WebGPU, in a background thread of their own. It has not
+yet been tried on a phone.
+
+## How it differs from VR Portal
+
+- **The view draws in a background thread.** Nothing else on the page, such as hand finding, can make a picture late.
+- **WebGPU,** through a current three.js (r178). Where WebGPU is not offered, three.js falls back to WebGL by itself.
+- **The camera picture is handed to the graphics chip as a video frame,** without first being drawn into a picture of
+  its own.
+- **Plain modules,** loaded directly by the browser, with no build step.
+
+The order of the work is in [PLAN.md](PLAN.md).
+
+## Requirements
+
+A phone browser with WebGPU and OffscreenCanvas in a background thread: Safari from iOS 26, or a current Chrome. The
+page says if either is missing.
+
+## Licence
+
+Apache 2.0, as VR Portal.

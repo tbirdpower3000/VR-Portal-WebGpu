@@ -1,0 +1,8 @@
+[package]
+name = "portal_core"
+version = "0.1.0"
+edition = "2021"
+description = "The number work of VR Portal (WebGPU): head prediction first; hand filters, the arm model and tracking to come."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
