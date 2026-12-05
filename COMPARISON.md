@@ -16,6 +16,7 @@ the rebuild has only what its steps so far have added. The comparison is fair on
 | 5 Dec 2026 | Rebuild | 0.3.0 (step 2) | room, tiles, pointer, hand finding and pinch, 720p, 48 s, lens fitting off | 63.6 | 0% | 18 ms | in 82% of looks | 19.4 ms |
 | 5 Dec 2026 | Rebuild | 0.4.0 (step 3) | as 0.3.0, with lens fitting on and 5 windows opened and closed, 52 s | 62.5 | 0% | 42 ms (1211 ms in the first two seconds) | in 28% of looks | 17.6 ms |
 | 5 Dec 2026 | Rebuild | 0.4.2 | as 0.4.0, everything made before Start; 4 windows opened and closed, 61 s | 63.0 | 0% | 26 ms (19 ms in the first two seconds) | in 26% of looks | 16.9 ms |
+| 5 Dec 2026 | Rebuild | 0.9.0 | tiles in the Paper style, Waves (Ember) round you, lens fitting on, the Webcam sending to a PC (allowed 3 times), 261 s | 63.3 | 0% | 29 ms (20 ms in the first two seconds) | in 16% of looks | 24.9 ms |
 
 How to add a row: when a report comes back from either, add its date, version, what was in use, and the figures from
 its Pictures and Hand lines. The worst gap is the one after the first two seconds where the report gives both.
