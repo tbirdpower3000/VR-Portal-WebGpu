@@ -29,3 +29,6 @@ Decided along the way:
   Huttenlocher's exact method); each line is one mesh, cut at the edge on the graphics chip. A window's programs are
   built by drawing one out of sight right after Start: built when the first window opened, they cost a 67 ms pause.
   The window is solid: see-through, as in VR Portal, let the tiles show through the words.
+- 0.4.1: on the phone, 0.4.0 paused 1.2 s in its first seconds (lens pictures, letters, windows and their programs
+  all made at Start). The drawing thread now starts with the page and draws everything once, out of sight, before
+  Start (both with and without the lens, with a stand-in camera picture). On a desktop: 240 to 307 ms down to 53 ms.

@@ -27,6 +27,9 @@ graphics chip the same way.
 
 ## Versions
 
+- 0.4.1: the view, the lens fitting, the letters and a window are all made before Start, while the start page
+  shows, so the first seconds after Start no longer pause; the start page says when it is ready. Each Start makes a
+  report of its own.
 - 0.4.0: windows, opened by a pinch on a tile and closed by a pinch on Close; words drawn sharp at any size from a
   distance field made in Rust.
 - 0.3.0: hand finding in a background thread of its own, the hand steadied and its pinch read in Rust; a pinch on

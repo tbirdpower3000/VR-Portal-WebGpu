@@ -14,7 +14,9 @@ let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = 
 let lastFrame = null, frames = 0, camFrames = 0, picAspect = 0.5625;
 // (step 2) the hand, as the hand thread last sent it: 21 points in parts of the camera's picture, steadied, and the pinch
 let hand = null, pinch = false, wasPinch = false, handPts = null, picks = 0, pickName = '', pickAt = 0, handMsgs = 0;
-const gaps = [], draws = []; let last = 0, sinceReport = 0;
+const gaps = [], draws = []; let last = 0, sinceReport = 0, going = false, wantGo = false;
+function resize() { renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
+function go() { if (going) return; going = true; last = 0; sinceReport = 0; gaps.length = 0; draws.length = 0; raf(draw); }
 // the Rust part (head prediction), loaded once; until it is, the sensor's newest reading is used as it is
 let core = null, out = null; const LEAD_MS = 25; /* (from drawing a picture to its being on the screen, about one and a half pictures) */
 const abs = () => performance.timeOrigin + performance.now(); /* (a clock both threads share: the page sends its own readings on it) */
@@ -148,11 +150,11 @@ function lensRender() {
 const fwd = new THREE.Vector3(), to = new THREE.Vector3(), origin = new THREE.Vector3(), ray = new THREE.Raycaster();
 
 // (step 3) the windows, and the sharp letters they are written in; made once the Rust part is in (it makes the letters' distance field)
-let font = null, wins = null, APPS = [], fontErr = '', warmFrames = 0;
+let font = null, wins = null, APPS = [], fontErr = '';
 async function startWindows() {
+  fetch('https://tbirdpower3000.github.io/VR-Portal/apps.json').then((r) => r.json()).then((j) => { APPS = j.apps || []; }, () => {}); /* (VR Portal's own list: each app's short description; not waited for) */
   try { await coreReady; } catch (e) {}
-  try { font = await makeFont(THREE, core); wins = makeWindows(THREE, font, scene); wins.open(appFor('Settings'), predicted, true); warmFrames = 3; } catch (e) { fontErr = (e && e.message) || String(e); }
-  try { APPS = (await (await fetch('https://tbirdpower3000.github.io/VR-Portal/apps.json')).json()).apps || []; } catch (e) { APPS = []; } /* (VR Portal's own list: each app's short description) */
+  try { font = await makeFont(THREE, core); wins = makeWindows(THREE, font, scene); wins.open(appFor('Settings'), predicted, true); } catch (e) { fontErr = (e && e.message) || String(e); }
 }
 function appFor(name) { const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
@@ -164,19 +166,35 @@ function aim() {
   const now = tiles.children[best]; if (now) { if (!now.userData.lit) now.userData.lit = tileTexture(now.userData.name, now.userData.i, true); now.material.map = now.userData.lit; } aimed = best;
 }
 
+// both eyes, through the lens fitting or side by side
+function renderFrame(fitted) {
+  stereo.update(cam);
+  if (fitted) lensRender(); else {
+  renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, W / 2, H); renderer.setViewport(0, 0, W / 2, H); renderer.render(scene, stereo.cameraL);
+  renderer.setScissor(W / 2, 0, W / 2, H); renderer.setViewport(W / 2, 0, W / 2, H); renderer.render(scene, stereo.cameraR); }
+}
+
+// Before Start: everything made and drawn once, out of sight behind the start page, both with and without the lens
+// fitting, with a stand-in camera picture (so the camera's own first picture needs no new graphics-chip program), the
+// hand's dots and a window. Then nothing is drawn until Start.
+async function prime() {
+  const t0 = performance.now(); await startWindows();
+  try { const c = new OffscreenCanvas(64, 36), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 36); setPicture(new VideoFrame(c, { timestamp: 0 })); camFrames = 0; } catch (e) {}
+  handPts.visible = true; cam.quaternion.copy(predicted); cam.updateMatrixWorld();
+  renderFrame(!lens.on); renderFrame(lens.on); /* (the other way first: the one in use is left on the screen) */
+  handPts.visible = false; if (wins && wins.state.warm) wins.close();
+  self.postMessage({ primed: true, ms: performance.now() - t0 });
+}
+
 function draw(now) {
   raf(draw);
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
   cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand();
   tiles.children.forEach((m, i) => { const s = i === aimed && performance.now() - pickAt < 300 && pickName === m.userData.name ? 1.18 : 1; m.scale.setScalar(s); });
-  const t0 = performance.now(); stereo.update(cam);
-  if (lens.on) lensRender(); else {
-  renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
-  renderer.setScissor(0, 0, W / 2, H); renderer.setViewport(0, 0, W / 2, H); renderer.render(scene, stereo.cameraL);
-  renderer.setScissor(W / 2, 0, W / 2, H); renderer.setViewport(W / 2, 0, W / 2, H); renderer.render(scene, stereo.cameraR); }
+  const t0 = performance.now(); renderFrame(lens.on);
   draws.push(performance.now() - t0); frames++;
-  if (warmFrames && !--warmFrames && wins && wins.state.warm) wins.close(); /* (the out-of-sight window has been drawn: its programs are built) */
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
     self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
 }
@@ -189,10 +207,11 @@ self.onmessage = async (e) => {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
       backend = renderer.backend && renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL (WebGPU not available here)';
-      if (m.lens) Object.assign(lens, m.lens); build(m.names); lensBuild(); self.postMessage({ ready: true, backend }); raf(draw); startWindows();
+      if (m.lens) Object.assign(lens, m.lens); build(m.names); lensBuild(); resize(); self.postMessage({ ready: true, backend }); if (wantGo) go(); await prime();
     } catch (err) { self.postMessage({ error: 'Drawing could not start: ' + ((err && err.message) || err) }); }
   }
-  if (m.size && renderer) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
+  if (m.size) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; if (cam) resize(); } /* (before the room is built, it is kept for then) */
+  if (m.go) { wantGo = true; if (cam) go(); } /* (Start; if it comes before the room is built, it waits for it) */
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame) { if (back) setPicture(m.frame); else if (m.frame.close) m.frame.close(); } /* (a picture that came before the room was built is let go at once) */
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }

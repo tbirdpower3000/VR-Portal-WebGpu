@@ -5,7 +5,7 @@
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -39,9 +39,28 @@ let handW = null, handBusy = false, handStats = { seconds: 0, looks: 0, found: 0
 // seconds in which the whole graphics chip waits, drawing too (measured 5 Dec 2026: gaps of 430 to 560 ms in the view,
 // four to five seconds after Start). Done here, on a blank picture, while the start page is still up, that wait is
 // over before anything is drawn. Started again after Stop, ready for the next Start.
-function handStart() { handStats.ready = false; handBusy = false; $('handNote').textContent = 'The hand finder is getting ready...';
+// The drawing thread also starts with the page, not with Start (seen on the phone, 0.4.0: a 1.2 s pause in the first
+// seconds, while the lens's eye pictures, the letters, the windows and their graphics-chip programs were all made at
+// once). It makes them all, and draws each once out of sight, while the start page is up; Start then only starts the
+// pictures. Made again after Stop, on a new canvas (a canvas is handed to a thread only once).
+let drawReady = false, drawPrimeMs = 0, running = false;
+function readyNote() { $('handNote').textContent = drawReady && handStats.ready ? (handStats.delegate.startsWith('not running') ? 'Ready (the hand finder could not start; the rest works without it).' : 'Ready.') : 'Getting ready...'; }
+function drawStart() {
+  if (!('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return;
+  let cv = $('view'); if (cv.dataset.used) { const n = document.createElement('canvas'); n.id = 'view'; cv.replaceWith(n); cv = n; } cv.dataset.used = '1';
+  const off = cv.transferControlToOffscreen(); drawReady = false; readyNote();
+  worker = new Worker(new URL('./draw-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = (e) => { const m = e.data;
+    if (m.error) { $('msg').textContent = m.error; if (running) stop(); }
+    if (m.ready) { stats.backend = m.backend; }
+    if (m.primed) { drawReady = true; drawPrimeMs = m.ms; readyNote(); }
+    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
+      $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
+  const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
+}
+function handStart() { handStats.ready = false; handBusy = false; readyNote();
   handW = new Worker(new URL('./hand-worker.js', import.meta.url));
-  handW.onmessage = (e) => { const m = e.data; if (m.done) handBusy = false; if (m.ready) { handStats.delegate = m.delegate; handStats.warmMs = m.warmMs || 0; handStats.ready = true; $('handNote').textContent = 'The hand finder is ready.'; } if (m.error) { handStats.delegate = 'not running (' + m.error + ')'; handStats.ready = true; $('handNote').textContent = 'The hand finder could not start; the rest works without it.'; }
+  handW.onmessage = (e) => { const m = e.data; if (m.done) handBusy = false; if (m.ready) { handStats.delegate = m.delegate; handStats.warmMs = m.warmMs || 0; handStats.ready = true; readyNote(); } if (m.error) { handStats.delegate = 'not running (' + m.error + ')'; handStats.ready = true; readyNote(); }
     if (m.stats) { const s = m.stats; handStats.seconds++; handStats.looks += s.looks; handStats.found += s.found; if (s.looks) handStats.ms.push(s.ms); handStats.pinches += s.pinches; handStats.rust = s.rust; } };
   handW.postMessage({ start: { fake: new URLSearchParams(location.search).get('fakehand') === '1' } }); }
 let worker = null, video = null, stream = null, sensor = false, sent = 0, started = 0;
@@ -56,14 +75,10 @@ async function start(auto) {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }, audio: false });
     video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
   } catch (e) { $('msg').textContent = (e && e.name === 'NotAllowedError' ? 'The camera was not allowed. ' : '') + ((e && e.message) || e); return; }
-  const cv = $('view'), off = cv.transferControlToOffscreen();
-  worker = new Worker(new URL('./draw-worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (e) => { const m = e.data;
-    if (m.error) { $('msg').textContent = m.error; stop(); }
-    if (m.ready) { stats.backend = m.backend; }
-    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
-      $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
-  const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
+  // each Start makes a report of its own
+  for (const k of Object.keys(stats)) delete stats[k]; Object.assign(stats, { picks: 0, pickName: '', seconds: 0, pictures: 0, late: 0, worst: 0, drawMs: [], camFrames: 0, backend: '', rust: false, rates: [] });
+  Object.assign(handStats, { seconds: 0, looks: 0, found: 0, ms: [], pinches: 0 }); page.gaps = []; page.last = 0;
+  if (!worker) drawStart(); stats.drawReadyAtStart = drawReady; running = true; worker.postMessage({ go: true, size: fit() });
   // (step 2) the hand thread, and a channel of their own between it and the drawing thread
   if (!handW) handStart(); handStats.readyAtStart = handStats.ready; const ch = new MessageChannel(); /* (the hand thread, and a channel of their own between it and the drawing thread) */
   handW.postMessage({ port: ch.port1 }, [ch.port1]); worker.postMessage({ handPort: ch.port2 }, [ch.port2]);
@@ -72,22 +87,22 @@ async function start(auto) {
   else addEventListener('deviceorientation', (e) => { if (e.alpha == null) return; sensor = true; send(turnOf(e)); });
   // each camera picture, as it comes, handed to the drawing thread as a video frame (or a picture, where there are none)
   const canFrame = typeof VideoFrame !== 'undefined';
-  const onFrame = () => { if (!worker) return;
+  const onFrame = () => { if (!running || !worker) return;
     try { if (canFrame) { const f = new VideoFrame(video); if (handW && !handBusy) { const g = f.clone(); handBusy = true; handW.postMessage({ frame: g }, [g]); } worker.postMessage({ frame: f }, [f]); sent++; } else createImageBitmap(video).then((b) => { worker.postMessage({ frame: b }, [b]); sent++; }); } catch (e) {}
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame); else setTimeout(onFrame, 33); };
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame); else onFrame();
   started = performance.now(); $('panel').hidden = true; $('bar').hidden = false;
-  const pageTick = (t) => { if (!worker) return; if (page.last) page.gaps.push(t - page.last); page.last = t; requestAnimationFrame(pageTick); }; requestAnimationFrame(pageTick);
+  const pageTick = (t) => { if (!running) return; if (page.last) page.gaps.push(t - page.last); page.last = t; requestAnimationFrame(pageTick); }; requestAnimationFrame(pageTick);
 }
-function send(q) { if (worker) worker.postMessage({ head: q, t: abs() }); }
+function send(q) { if (running && worker) worker.postMessage({ head: q, t: abs() }); }
 let fixedLook = null; // (for the checks: hold the head still at [yaw, pitch] degrees, left and up positive)
 let camSize = '-'; // (read while the camera is on: after Stop it is 0 by 0)
-function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { handW.terminate(); handW = null; setTimeout(handStart, 0); } if (worker) { worker.terminate(); worker = null; } if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
+function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { handW.terminate(); handW = null; setTimeout(handStart, 0); } running = false; if (worker) { worker.terminate(); worker = null; setTimeout(drawStart, 0); } if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
 function report() {
   const secs = Math.max(1, stats.seconds), d = stats.drawMs.slice().sort((a, b) => a - b), pg = page.gaps.slice().sort((a, b) => a - b), r = stats.rates.slice().sort((a, b) => a - b);
   return ['VR Portal (WebGPU) report, version ' + VERSION + ', ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
     'Browser: ' + (() => { const u = navigator.userAgent, v = /Version\/([\d.]+)/.exec(u); return (/iPhone|iPad/.test(u) ? 'iPhone or iPad' : /Android/.test(u) ? 'Android' : 'desktop') + (v ? ', Safari ' + v[1] : /Chrome\/([\d.]+)/.test(u) ? ', Chrome ' + u.match(/Chrome\/([\d.]+)/)[1] : ''); })(),
-    'Drawn with: ' + stats.backend + ', in a background thread; head prediction ' + (stats.rust ? 'by the Rust part' : 'not loaded (the sensor as it is)'),
+    'Drawn with: ' + stats.backend + ', in a background thread, made ' + (stats.drawReadyAtStart ? 'before Start' : 'after Start') + (drawPrimeMs ? ' (in ' + Math.round(drawPrimeMs) + ' ms)' : '') + '; head prediction ' + (stats.rust ? 'by the Rust part' : 'not loaded (the sensor as it is)'),
     'Screen ' + innerWidth + 'x' + innerHeight + ' points, ' + Math.min(devicePixelRatio || 1, 2.5) + ' pixels a point, both eyes; ' + secs + ' s',
     'Lens: ' + (stats.lens && stats.lens.fov ? 'fitted to the 2015 Cardboard, picture size ' + stats.lens.size + '%; each eye drawn ' + stats.lens.ew + 'x' + stats.lens.eh + ' pixels, seeing ' + Math.round(stats.lens.fov.outer + stats.lens.fov.inner) + ' degrees across and ' + Math.round(stats.lens.fov.up + stats.lens.fov.down) + ' up and down' : 'not fitted (switched off)'),
     'Windows: ' + (stats.windows ? stats.windows.opened + ' opened, ' + stats.windows.closed + ' closed by Close' + (stats.windows.open ? ', ' + stats.windows.open + ' open at Stop' : '') + (stats.windows.size ? '; words ' + stats.windows.size.bodyDeg + ' degrees tall (titles ' + stats.windows.size.titleDeg + '), Close ' + stats.windows.size.closeAcrossDeg + ' degrees across' : '') : 'none opened') + '; letters: ' + (stats.font ? (stats.font.error ? 'could not be made (' + stats.font.error + ')' : stats.font.face + ', ' + (stats.font.sdf ? 'sharp at any size (a distance field made by the Rust part in ' + stats.font.sdfMs + ' ms)' : 'from a plain picture (the Rust part was not in)') + ', ready in ' + stats.font.ms + ' ms') : 'not made'),
@@ -97,7 +112,7 @@ function report() {
     'Hand: found by ' + handStats.delegate + ', in a background thread' + (handStats.warmMs ? ', its first look ' + Math.round(handStats.warmMs) + ' ms, made ' + (handStats.readyAtStart ? 'before Start' : 'after Start') : '') + (handStats.rust ? ', steadied and its pinch read by the Rust part' : '') + '; ' + (handStats.seconds ? (handStats.looks / handStats.seconds).toFixed(1) + ' looks a second, a hand in ' + Math.round((100 * handStats.found) / Math.max(1, handStats.looks)) + '% of them, a look ' + (handStats.ms.length ? handStats.ms.slice().sort((a, b) => a - b)[handStats.ms.length >> 1].toFixed(1) : '-') + ' ms; ' + handStats.pinches + ' pinches; ' + (stats.picks || 0) + ' tiles picked' + (stats.pickName ? ' (last: ' + stats.pickName + ')' : '') : 'no looks'),
     'Head: ' + (sensor ? 'motion sensor' : 'turned by the page (no sensor)') + (r.length ? '; turning ' + r[r.length >> 1] + ' degrees a second typical, ' + r[r.length - 1] + ' at most' : '')].join('\n');
 }
-handStart();
+handStart(); drawStart();
 $('go').onclick = () => start(new URLSearchParams(location.search).get('auto') === '1');
 $('stop').onclick = stop;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('txt').value); $('copy').textContent = 'Copied'; } catch (e) { $('txt').select(); } };
@@ -111,4 +126,4 @@ async function fresh() { $('freshNote').textContent = 'Getting the newest versio
 $('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;
 newest().then((n) => { if (n.failed) return; $('freshNote').textContent = n.newer ? 'A newer version is ready (' + n.v + '). Press the button to get it.' : 'You have the newest (version ' + VERSION + ').'; if (n.newer) $('fresh').className = ''; });
 $('lensOn').checked = LENS.on; $('lensSize').value = LENS.size; $('lensSizeO').textContent = LENS.size + '%'; $('lensOn').onchange = lensSave; $('lensSize').oninput = lensSave;
-window.__app = { start, stop, report, stats, LENS, newest, handStats, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };
+window.__app = { start, stop, report, stats, LENS, newest, handStats, ready: () => drawReady && handStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };
