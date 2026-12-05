@@ -32,6 +32,7 @@ matches it to within one step of colour. The choices are shared with VR Portal.
 
 ## Versions
 
+- 0.5.1: the Sky scene shows again (it was all black): drawn side by side with VR Portal's Sky, it now matches.
 - 0.5.0: the Surroundings window: your room, dimmed, a scene or black, shared with VR Portal; VR Portal's Sky and
   Waves (Tide, Heather, Ember), Waves rewritten for WebGPU. Windows can hold several choices.
 - 0.4.2: while it gets ready, the page times the graphics chip drawing with and without the lens fitting, and

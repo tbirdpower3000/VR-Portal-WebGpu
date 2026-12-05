@@ -30,7 +30,10 @@ export function skyTexture(THREE) {
   for (let i = 0; i < 520; i++) { const y = Math.acos(rnd()) / Math.PI * 512 * 0.98, b = 0.35 + rnd() * 0.65; x.fillStyle = `rgba(${220 + (rnd() * 35) | 0},${225 + (rnd() * 30) | 0},255,${b})`; x.fillRect(rnd() * 1024, y, rnd() < 0.12 ? 2 : 1, rnd() < 0.12 ? 2 : 1); }
   x.strokeStyle = 'rgba(127,200,255,0.10)'; x.lineWidth = 1;
   for (let k = 1; k <= 6; k++) { const y = 256 + 256 * (1 - 1 / (1 + k * 0.5)) * 0.9; x.beginPath(); x.moveTo(0, y); x.lineTo(1024, y); x.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; /* (its colours are the ones painted, as in VR Portal) */
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; /* (its colours are the ones painted, as in VR Portal) */
+  // seen from inside, so flipped to read the right way round. VR Portal flips the sphere (a scale of -1); WebGPU then
+  // hides its inner faces, and the sky was all black on the phone (5 Dec 2026). The picture is flipped instead.
+  t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; return t;
 }
 
 // Waves in TSL. Its colours are the numbers VR Portal's shader writes straight to the screen, so they are taken as
@@ -76,7 +79,7 @@ export function makeSurroundings(THREE, scene, back) {
       if (state.dark) { sphere.visible = false; back.visible = false; }
     },
     dark(on) { state.dark = !!on; api.set(state.value); },
-    choose(n) { state.wanted = n; state.now = SCENES.includes(n) ? n : 'tide'; sphere.material = matFor(state.now); sphere.scale.x = state.now === 'sky' ? -1 : 1; /* (the sky is seen from inside: flipped to read the right way round, as in VR Portal) */ api.set(state.value); },
+    choose(n) { state.wanted = n; state.now = SCENES.includes(n) ? n : 'tide'; sphere.material = matFor(state.now); api.set(state.value); },
     next() { api.choose(SCENES[(SCENES.indexOf(state.now) + 1) % SCENES.length]); return state.now; },
     // each picture: Waves drifts by the clock, and only while it is in view
     tick(ms) { const m = sphere.material; if (!sphere.visible || !m || !m.userData || !m.userData.phase) return; state.ticks++; const t = ((ms / 1000) % PERIOD + PERIOD) % PERIOD; m.userData.phase.value.set(...SPEEDS.map((k) => (t * k) % (2 * Math.PI))); },
