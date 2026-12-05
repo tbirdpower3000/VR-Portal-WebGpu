@@ -51,7 +51,8 @@ async function start(auto) {
   const pageTick = (t) => { if (!worker) return; if (page.last) page.gaps.push(t - page.last); page.last = t; requestAnimationFrame(pageTick); }; requestAnimationFrame(pageTick);
 }
 function send(q) { if (worker) worker.postMessage({ head: q, t: abs() }); }
-function stop() { if (worker) { worker.terminate(); worker = null; } if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
+let camSize = '-'; // (read while the camera is on: after Stop it is 0 by 0)
+function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (worker) { worker.terminate(); worker = null; } if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
 function report() {
   const secs = Math.max(1, stats.seconds), d = stats.drawMs.slice().sort((a, b) => a - b), pg = page.gaps.slice().sort((a, b) => a - b), r = stats.rates.slice().sort((a, b) => a - b);
   return ['VR Portal (WebGPU) report, step 1, ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
@@ -60,7 +61,7 @@ function report() {
     'Screen ' + innerWidth + 'x' + innerHeight + ' points, ' + Math.min(devicePixelRatio || 1, 2.5) + ' pixels a point, both eyes; ' + secs + ' s',
     'Pictures (drawing thread): ' + (stats.pictures / secs).toFixed(1) + ' a second; ' + Math.round((100 * stats.late) / Math.max(1, stats.pictures)) + '% late (over 25 ms); worst gap ' + Math.round(stats.worst) + ' ms; drawing ' + (d.length ? d[d.length >> 1].toFixed(2) : '-') + ' ms a picture',
     'The page itself: ' + (pg.length ? (1000 * pg.length / pg.reduce((a, b) => a + b, 0)).toFixed(1) + ' a second, worst gap ' + Math.round(pg[pg.length - 1]) + ' ms' : '-'),
-    'Camera: ' + (video ? video.videoWidth + 'x' + video.videoHeight : '-') + ', ' + Math.round(stats.camFrames / secs) + ' pictures a second reached the drawing thread, as ' + (typeof VideoFrame !== 'undefined' ? 'video frames' : 'pictures'),
+    'Camera: ' + (video && video.videoWidth ? video.videoWidth + 'x' + video.videoHeight : camSize) + ', ' + Math.round(stats.camFrames / secs) + ' pictures a second reached the drawing thread, as ' + (typeof VideoFrame !== 'undefined' ? 'video frames' : 'pictures'),
     'Head: ' + (sensor ? 'motion sensor' : 'turned by the page (no sensor)') + (r.length ? '; turning ' + r[r.length >> 1] + ' degrees a second typical, ' + r[r.length - 1] + ' at most' : '')].join('\n');
 }
 $('go').onclick = () => start(new URLSearchParams(location.search).get('auto') === '1');
