@@ -24,3 +24,8 @@ Decided along the way:
 - Step 2: the hand finder's first look builds its graphics-chip programs (about three seconds, measured on a desktop),
   and the whole graphics chip waits meanwhile. It is made on a blank picture while the start page shows. The first
   sight of a real hand may still cost a pause of its own (its second model starts then): not yet measured.
+  On the phone (0.3.0): no pause showed after the first two seconds.
+- Step 3: letters are drawn once into a sheet and turned into a distance field by the Rust part (Felzenszwalb and
+  Huttenlocher's exact method); each line is one mesh, cut at the edge on the graphics chip. A window's programs are
+  built by drawing one out of sight right after Start: built when the first window opened, they cost a 67 ms pause.
+  The window is solid: see-through, as in VR Portal, let the tiles show through the words.

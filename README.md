@@ -20,8 +20,15 @@ graphics chip. The hand's points are steadied and the pinch is read by a part wr
 the drawing thread. A pinch while the ring is on a tile picks it; nothing opens yet. The hand finder gets ready while
 the start page is showing, so its one-off start-up pause does not reach the view.
 
+The third step adds windows. A pinch on a tile opens its window, with the app's short description from VR Portal;
+looking at Close and pinching closes it. The words are drawn from a distance field, made once by the Rust part from
+letters in VR Portal's typeface, so they stay sharp at any size and distance; the window's shape is worked out on the
+graphics chip the same way.
+
 ## Versions
 
+- 0.4.0: windows, opened by a pinch on a tile and closed by a pinch on Close; words drawn sharp at any size from a
+  distance field made in Rust.
 - 0.3.0: hand finding in a background thread of its own, the hand steadied and its pinch read in Rust; a pinch on
   a tile picks it. The hand finder gets ready before Start.
 - 0.2.0: each eye's picture fitted to the Cardboard's lenses, as in VR Portal (the setting and picture size are
@@ -49,4 +56,5 @@ page says if either is missing.
 
 ## Licence
 
-Apache 2.0, as VR Portal.
+Apache 2.0, as VR Portal. The words are set in Inter (SIL Open Font Licence), loaded from VR Portal's own copy. The
+hand finder is Google's MediaPipe (Apache 2.0).

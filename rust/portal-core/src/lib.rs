@@ -13,9 +13,15 @@
 //!   hand_in_ptr()  63 numbers to fill (x, y, z of each point, as the hand finder gives them)
 //!   hand_update(t_ms) -> 1 if pinching      hand_out_ptr(): the steadied 63      hand_ratio(): thumb to index over hand size
 //!   hand_lost()   the hand has gone (the next look starts afresh)
+//!
+//! Sharp letters (step 3): a distance field from a sheet of letters drawn large.
+//!   sdf_alloc(w, h) -> where to write the sheet's coverage (w * h bytes, 0 to 255)
+//!   sdf_make(w, h, spread) -> where the field is (w * h bytes: 128 on the edge, higher inside)
 
 mod head;
 mod hand;
+mod sdf;
+pub use sdf::Sdf;
 pub use head::Head;
 pub use hand::Hand;
 
@@ -52,3 +58,9 @@ pub extern "C" fn hand_update(t: f64) -> i32 { unsafe { (*core::ptr::addr_of_mut
 pub extern "C" fn hand_ratio() -> f64 { unsafe { (*core::ptr::addr_of!(HAND)).ratio } }
 #[no_mangle]
 pub extern "C" fn hand_lost() { unsafe { (*core::ptr::addr_of_mut!(HAND)).lost() } }
+
+static mut SDF: Sdf = Sdf::new();
+#[no_mangle]
+pub extern "C" fn sdf_alloc(w: u32, h: u32) -> *mut u8 { unsafe { (*core::ptr::addr_of_mut!(SDF)).alloc(w as usize, h as usize) } }
+#[no_mangle]
+pub extern "C" fn sdf_make(w: u32, h: u32, spread: f64) -> *const u8 { unsafe { let s = &mut *core::ptr::addr_of_mut!(SDF); s.make(w as usize, h as usize, spread); s.output.as_ptr() } }

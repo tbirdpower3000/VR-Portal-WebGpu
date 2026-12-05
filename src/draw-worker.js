@@ -4,6 +4,8 @@
 // and the pointer ring in the middle of the view, for both eyes, as often as the screen allows, and sends back once a
 // second how it is going.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.webgpu.min.js';
+import { makeFont } from './text.js';
+import { makeWindows } from './windows.js';
 
 const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
@@ -16,7 +18,7 @@ const gaps = [], draws = []; let last = 0, sinceReport = 0;
 // the Rust part (head prediction), loaded once; until it is, the sensor's newest reading is used as it is
 let core = null, out = null; const LEAD_MS = 25; /* (from drawing a picture to its being on the screen, about one and a half pictures) */
 const abs = () => performance.timeOrigin + performance.now(); /* (a clock both threads share: the page sends its own readings on it) */
-WebAssembly.instantiateStreaming(fetch(new URL('../wasm/portal_core.wasm', import.meta.url)), {}).then(({ instance }) => { core = instance.exports; out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); }, () => { core = null; });
+const coreReady = WebAssembly.instantiateStreaming(fetch(new URL('../wasm/portal_core.wasm', import.meta.url)), {}).then(({ instance }) => { core = instance.exports; out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); }, () => { core = null; });
 const predicted = new THREE.Quaternion();
 const raf = typeof self.requestAnimationFrame === 'function' ? (f) => self.requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16);
 
@@ -55,7 +57,10 @@ function placeHand() {
   for (let i = 0; i < 21; i++) { const px = (hand[i * 3] - 0.5) * k, py = (0.5 - hand[i * 3 + 1]) * k * picAspect, c = Math.cos(rot * D), s = Math.sin(rot * D); hp.set(px * c - py * s, px * s + py * c, -1).normalize().multiplyScalar(0.5); mtx.makeTranslation(hp.x, hp.y, hp.z); handPts.setMatrixAt(i, mtx); }
   handPts.instanceMatrix.needsUpdate = true; handPts.material.color.set(pinch ? 0x6fe39a : 0xffc94a); handPts.visible = true;
   // a pinch that closes while the ring is on a tile picks it (it swells for a moment; nothing opens yet)
-  if (pinch && !wasPinch && aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); }
+  if (pinch && !wasPinch) {
+    if (wins && wins.state.hover === 'close') wins.close();
+    else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (wins) wins.open(appFor(pickName), predicted); }
+  }
   wasPinch = pinch;
 }
 
@@ -140,9 +145,20 @@ function lensRender() {
 }
 
 // which tile the ring is on: the one nearest the middle of the view, within its own size
-const fwd = new THREE.Vector3(), to = new THREE.Vector3();
+const fwd = new THREE.Vector3(), to = new THREE.Vector3(), origin = new THREE.Vector3(), ray = new THREE.Raycaster();
+
+// (step 3) the windows, and the sharp letters they are written in; made once the Rust part is in (it makes the letters' distance field)
+let font = null, wins = null, APPS = [], fontErr = '', warmFrames = 0;
+async function startWindows() {
+  try { await coreReady; } catch (e) {}
+  try { font = await makeFont(THREE, core); wins = makeWindows(THREE, font, scene); wins.open(appFor('Settings'), predicted, true); warmFrames = 3; } catch (e) { fontErr = (e && e.message) || String(e); }
+  try { APPS = (await (await fetch('https://tbirdpower3000.github.io/VR-Portal/apps.json')).json()).apps || []; } catch (e) { APPS = []; } /* (VR Portal's own list: each app's short description) */
+}
+function appFor(name) { const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
+  return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
   fwd.set(0, 0, -1).applyQuaternion(predicted); let best = -1, bestA = 4.5 * D;
+  if (wins && wins.state.open) { ray.set(origin, fwd); if (wins.aim(ray)) bestA = -1; } /* (the ring on an open window: no tile behind it lights) */
   tiles.children.forEach((m, i) => { to.copy(m.position).normalize(); const a = fwd.angleTo(to); if (a < bestA) { bestA = a; best = i; } });
   if (best === aimed) return; const was = tiles.children[aimed]; if (was) was.material.map = was.userData.plain;
   const now = tiles.children[best]; if (now) { if (!now.userData.lit) now.userData.lit = tileTexture(now.userData.name, now.userData.i, true); now.material.map = now.userData.lit; } aimed = best;
@@ -160,8 +176,9 @@ function draw(now) {
   renderer.setScissor(0, 0, W / 2, H); renderer.setViewport(0, 0, W / 2, H); renderer.render(scene, stereo.cameraL);
   renderer.setScissor(W / 2, 0, W / 2, H); renderer.setViewport(W / 2, 0, W / 2, H); renderer.render(scene, stereo.cameraR); }
   draws.push(performance.now() - t0); frames++;
+  if (warmFrames && !--warmFrames && wins && wins.state.warm) wins.close(); /* (the out-of-sight window has been drawn: its programs are built) */
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs } }); handMsgs = 0; camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
@@ -172,12 +189,13 @@ self.onmessage = async (e) => {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
       backend = renderer.backend && renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL (WebGPU not available here)';
-      if (m.lens) Object.assign(lens, m.lens); build(m.names); lensBuild(); self.postMessage({ ready: true, backend }); raf(draw);
+      if (m.lens) Object.assign(lens, m.lens); build(m.names); lensBuild(); self.postMessage({ ready: true, backend }); raf(draw); startWindows();
     } catch (err) { self.postMessage({ error: 'Drawing could not start: ' + ((err && err.message) || err) }); }
   }
   if (m.size && renderer) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
-  if (m.frame && back) setPicture(m.frame);
+  if (m.frame) { if (back) setPicture(m.frame); else if (m.frame.close) m.frame.close(); } /* (a picture that came before the room was built is let go at once) */
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
+  if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); } /* (for the checks) */
   if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; }; /* (the hand thread talks to this one directly) */
 };
