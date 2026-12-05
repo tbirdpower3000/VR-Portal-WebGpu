@@ -12,6 +12,8 @@ The WebGPU rebuild of tbirdpower3000's VR Portal (../VR-Portal). The owner's sta
 
 Here:
 - The plan is PLAN.md; each step is measured on the phone before the next.
+- COMPARISON.md logs VR Portal (old) against this rebuild (new): every phone report from either adds a row (the owner,
+  5 Dec 2026: "keep a log of the old software from the new"). Figures only: no device model, no names.
 - three.js r178 from jsDelivr (pinned). Workers cannot use import maps: import by full address.
 - In the installed Chrome (Playwright `channel: 'chrome'`) WebGPU uses the RTX 3060; Playwright's own Chromium gives
   only a software stand-in (SwiftShader).

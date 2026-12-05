@@ -39,7 +39,8 @@ the start page is showing, so its one-off start-up pause does not reach the view
 - **Number work in Rust,** compiled to WebAssembly and run inside the threads: head prediction, the hand's smoothing and the pinch.
 - **Plain modules,** loaded directly by the browser, with no build step.
 
-The order of the work is in [PLAN.md](PLAN.md).
+The order of the work is in [PLAN.md](PLAN.md). Phone results for VR Portal and this rebuild are logged side by side in
+[COMPARISON.md](COMPARISON.md).
 
 ## Requirements
 
