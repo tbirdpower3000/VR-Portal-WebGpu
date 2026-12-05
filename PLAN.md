@@ -80,3 +80,15 @@ Decided along the way:
   first opening from 53 ms to 27 and the rest to 14 (each measured). The headset is opened once before Start, and
   each model is prepared in the background before it is shown. Step 6 done; not here yet from VR Portal's viewer:
   measures drawn on the model, the air flow and the heating run. Next: step 7, the settings carried over.
+- Step 7 (0.10.0): VR Portal's saved settings that the rebuild's parts use. Already shared as each part came: the lens
+  fitting and picture size (vrLens), the style (vrStyle), the surroundings (vrHomeSurround, vrHomeDark, vrHomeBackdrop),
+  the Bird tracker (vrSkyRes, vrSkyCal-*), the Webcam (vrStreamCode, vrStreamShow), the last model (vrHomeModel).
+  Now: the camera, opened by VR Portal's own code (src/vrportal/v1-camera.js, word for word from its v1 engine): the
+  lens chosen (vrCamLens; Auto tries the ultra-wide first) and 1080p (vrHomeCam1080); the room drawn at the width of
+  the lens that opened (100 degrees ultra-wide, 68 ordinary: the rebuild had assumed 100 without asking for that lens).
+  Picking as in VR Portal: resting the ring for a second when no hand has been seen for three (vrHomeRest, on unless
+  switched off), the ring filling as it runs and needing to leave before picking the same thing again; and the
+  viewer's button (a tap on the screen). Not carried over yet, as the rebuild has no part that uses them: the tile
+  order and layout (its tiles are a different set), video, paint, floor lines, gestures, two hands, the drawn hand, and
+  the pinch VR Portal learns (vrPinchHands, used there only with 'Pinch learns' on; its usual levels, 0.30 and 0.48,
+  are the rebuild's). Next: step 8, the report, the checks and the grade, as in VR Portal.

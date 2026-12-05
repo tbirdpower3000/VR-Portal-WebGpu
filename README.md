@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.10.0: step 7, settings carried over from VR Portal: its camera (the lens chosen, 1080p if chosen), with the room
+  drawn at that lens's width; picking by resting the ring and by the viewer's button, as there.
 - 0.9.1: the Webcam's code is in its window's title, in larger letters, whatever the window shows.
 - 0.9.0: the 3D viewer: VR Portal's own viewer and models, pulled apart, gone through part by part and turned by
   hand. Step 6 done.

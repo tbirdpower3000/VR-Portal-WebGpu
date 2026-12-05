@@ -50,10 +50,38 @@ function build(names) {
   // the pointer: a ring in the middle of the view, 1.25 m ahead
   ring = new THREE.Mesh(new THREE.RingGeometry(0.010, 0.014, 40), new THREE.MeshBasicMaterial({ color: 0xffd88a, depthTest: false, transparent: true }));
   ring.renderOrder = 30; ring.position.z = -1.25; cam.add(ring);
+  ringFill = new THREE.Mesh(new THREE.CircleGeometry(0.0095, 32), new THREE.MeshBasicMaterial({ color: 0xffd88a, depthTest: false, transparent: true, opacity: 0.85 })); ringFill.renderOrder = 31; ringFill.scale.setScalar(0.001); ring.add(ringFill); /* (fills as a rest runs) */
   // the hand: 21 small dots where the camera sees its points, half a metre ahead (amber; green while pinching)
   handPts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc94a, depthTest: false, transparent: true, opacity: 0.95 }), 21);
   handPts.renderOrder = 40; handPts.frustumCulled = false; handPts.visible = false; cam.add(handPts);
 }
+// (step 7) Picking, in VR Portal's three ways: a pinch; the viewer's button (it taps the screen: the page passes it on);
+// or resting the ring on a thing for a second, while no hand has been seen for three (VR Portal's 'Rest to pick', its
+// own saved setting vrHomeRest, on unless switched off there). As in VR Portal: the ring fills as a rest runs, and once
+// it has picked a thing it must leave and come back before it picks that thing again.
+const REST_MS = 1000, NO_HAND_MS = 3000, pickedBy = { pinch: 0, rest: 0, tap: 0 };
+let restOn = true, handSeenAt = 0, dwellOn = '', dwellT = 0, spent = '', cool = 0, fill = 0, ringFill = null;
+function pickNow(how) {
+  if (wins && wins.state.hover === 'close') { if (wins.state.app === '3D viewer' && viewer) viewer.close(); wins.close(); } /* (the model goes with its window) */
+  else if (wins && wins.state.hover && wins.state.hover !== 'window') choose(wins.state.hover);
+  else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (viewer && pickName !== '3D viewer') viewer.close(); if (wins) { wins.open(appFor(pickName), predicted); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
+  else return false;
+  pickedBy[how]++; return true; /* (counted only when something was picked) */
+}
+// what the ring is on that a pick would act on: a window's button, or a tile
+const targetNow = () => (wins && wins.state.open && wins.state.hover && wins.state.hover !== 'window' ? 'w:' + wins.state.hover : aimed >= 0 ? 't:' + aimed : '');
+function rest(now) {
+  const t = targetNow(), noHand = now - handSeenAt > NO_HAND_MS;
+  if (spent && t !== spent) spent = ''; /* (it has left the thing it picked: that thing can be picked again) */
+  if (restOn && noHand && t && t !== spent && now > cool) {
+    if (dwellOn !== t) { dwellOn = t; dwellT = now; }
+    fill = Math.min(1, (now - dwellT) / REST_MS);
+    if (fill >= 1) { spent = t; cool = now + 600; dwellOn = ''; fill = 0; pickNow('rest'); }
+  } else { dwellOn = ''; fill = 0; }
+  ring.material.color.setHex(t ? 0xffd88a : restOn && noHand ? 0x9fb0c6 : 0xe9eef5); /* (gold on a thing; blue-grey while resting is what picks) */
+  ringFill.scale.setScalar(Math.max(0.001, fill));
+}
+
 const mtx = new THREE.Matrix4(), hp = new THREE.Vector3();
 function placeHand() {
   if (!hand) { handPts.visible = false; return; }
@@ -61,11 +89,7 @@ function placeHand() {
   for (let i = 0; i < 21; i++) { const px = (hand[i * 3] - 0.5) * k, py = (0.5 - hand[i * 3 + 1]) * k * picAspect, c = Math.cos(rot * D), s = Math.sin(rot * D); hp.set(px * c - py * s, px * s + py * c, -1).normalize().multiplyScalar(0.5); mtx.makeTranslation(hp.x, hp.y, hp.z); handPts.setMatrixAt(i, mtx); }
   handPts.instanceMatrix.needsUpdate = true; handPts.material.color.set(pinch ? 0x6fe39a : 0xffc94a); handPts.visible = true;
   // a pinch that closes while the ring is on a tile picks it (it swells for a moment; nothing opens yet)
-  if (pinch && !wasPinch) {
-    if (wins && wins.state.hover === 'close') { if (wins.state.app === '3D viewer' && viewer) viewer.close(); wins.close(); } /* (the model goes with its window) */
-    else if (wins && wins.state.hover && wins.state.hover !== 'window') choose(wins.state.hover);
-    else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (viewer && pickName !== '3D viewer') viewer.close(); if (wins) { wins.open(appFor(pickName), predicted); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
-  }
+  if (pinch && !wasPinch) pickNow('pinch');
   wasPinch = pinch;
 }
 
@@ -261,18 +285,18 @@ function draw(now) {
   raf(draw); surr.tick(performance.now()); if (tilesApi) tilesApi.step();
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
-  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs()); webcam.tick(performance.now()); if (viewer) { viewer.pinch(pinch, predicted); viewer.update(performance.now()); }
+  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs()); webcam.tick(performance.now()); if (viewer) { viewer.pinch(pinch, predicted); viewer.update(performance.now()); } rest(performance.now());
   tiles.children.forEach((m, i) => { const s = i === aimed && performance.now() - pickAt < 300 && pickName === m.userData.name ? 1.18 : 1; m.scale.setScalar(s); });
   const t0 = performance.now(); renderFrame(lens.on);
   draws.push(performance.now() - t0); frames++;
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, viewer: viewer ? { opened: viewer.state.opened, turned: viewer.state.turned, on: viewer.v.on, model: viewer.v.on && viewer.v.model ? viewer.v.model.title : '' } : null, tiles: tilesApi ? { water: waterApi ? { on: waterApi.state.on, bursts: waterApi.state.bursts } : null, style: VREP.style.label, drawn: tilesApi.state.drawn, ms: Math.round(tilesApi.state.ms), worst: Math.round(tilesApi.state.worst || 0), outlineMs: Math.round(tilesApi.state.outlineMs || 0), face: VREP.type.loaded ? 'Inter' : 'the phone' + String.fromCharCode(8217) + 's own' } : vrErr ? { error: vrErr } : null, skyMarks: skyMarks ? { seen: skyMarks.state.seen, first: skyMarks.state.first || null } : null, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, picking: { rest: restOn, by: pickedBy }, viewer: viewer ? { opened: viewer.state.opened, turned: viewer.state.turned, on: viewer.v.on, model: viewer.v.on && viewer.v.model ? viewer.v.model.title : '' } : null, tiles: tilesApi ? { water: waterApi ? { on: waterApi.state.on, bursts: waterApi.state.bursts } : null, style: VREP.style.label, drawn: tilesApi.state.drawn, ms: Math.round(tilesApi.state.ms), worst: Math.round(tilesApi.state.worst || 0), outlineMs: Math.round(tilesApi.state.outlineMs || 0), face: VREP.type.loaded ? 'Inter' : 'the phone' + String.fromCharCode(8217) + 's own' } : vrErr ? { error: vrErr } : null, skyMarks: skyMarks ? { seen: skyMarks.state.seen, first: skyMarks.state.first || null } : null, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.canvas) {
-    saved = Object.assign({}, m.surround || {}, { style: m.style, model: m.model }); W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
+    saved = Object.assign({}, m.surround || {}, { style: m.style, model: m.model }); restOn = m.rest !== false; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
@@ -281,6 +305,8 @@ self.onmessage = async (e) => {
     } catch (err) { self.postMessage({ error: 'Drawing could not start: ' + ((err && err.message) || err) }); }
   }
   if (m.size) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; if (cam) resize(); } /* (before the room is built, it is kept for then) */
+  if (m.across) across = m.across; /* (the width of the lens that opened: 100 or 68 degrees) */
+  if (m.tap && going) pickNow('tap'); /* (the viewer's button) */
   if (m.go) { wantGo = true; if (cam) go(); } /* (Start; if it comes before the room is built, it waits for it) */
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame) { if (back) setPicture(m.frame); else if (m.frame.close) m.frame.close(); } /* (a picture that came before the room was built is let go at once) */
@@ -291,5 +317,5 @@ self.onmessage = async (e) => {
   if (m.camState && !webcam) camPending = m.camState; /* (Start came before the room was built: kept for then) */
   if (m.camState && webcam) { webcam.set(m.camState); const here = wins && wins.state.app === 'Webcam'; if (wins && (here || m.camState.asking)) wins.open(webcam.app(), predicted, false, here); } /* (a PC asking opens the window, as in VR Portal) */
   if (m.skyStatus) { sky.width = m.skyStatus.width; sky.looks = m.skyStatus.looks; if (wins && wins.state.app === 'Bird tracker') wins.update(birdApp()); }
-  if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; }; /* (the hand thread talks to this one directly) */
+  if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; if (h.hand) handSeenAt = performance.now(); }; /* (the hand thread talks to this one directly) */
 };
