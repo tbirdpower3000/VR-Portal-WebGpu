@@ -6,9 +6,11 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.webgpu.min.js';
 import { makeFont } from './text.js';
 import { makeWindows } from './windows.js';
+import { makeSurroundings } from './surroundings.js';
 
 const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
+let surr = null, saved = {}; /* (the surroundings, and the choices VR Portal saved) */
 let rot = 0; /* (a quarter turn, in degrees, when the page stays upright but the phone is on its side: the camera's picture comes upright to the page, so it is turned back) */
 let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = -1, backend = '';
 let lastFrame = null, frames = 0, camFrames = 0, picAspect = 0.5625;
@@ -39,6 +41,8 @@ function build(names) {
   // the room behind: the camera's picture, far away and straight ahead of the head, as wide as the camera sees
   back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false, depthWrite: false }));
   back.renderOrder = -20; back.position.z = -90; cam.add(back);
+  // (step 5) what is round you: the room, dimmed, a scene, or black (VR Portal's own dial and scenes)
+  surr = makeSurroundings(THREE, scene, back); surr.choose(saved.scene || 'sky'); surr.dark(!!saved.dark); surr.set(+saved.value || 0);
   // the tiles: rows of seven on a curve 1.5 m round you, 16.2 degrees apart, each a picture of its own
   tiles = new THREE.Group(); scene.add(tiles);
   names.forEach((n, i) => { const row = Math.floor(i / 7), col = i % 7, yaw = (col - 3) * 16.2 * D, pitch = (1 - row) * 15.2 * D, R = 1.5;
@@ -61,6 +65,7 @@ function placeHand() {
   // a pinch that closes while the ring is on a tile picks it (it swells for a moment; nothing opens yet)
   if (pinch && !wasPinch) {
     if (wins && wins.state.hover === 'close') wins.close();
+    else if (wins && wins.state.hover && wins.state.hover !== 'window') choose(wins.state.hover);
     else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (wins) wins.open(appFor(pickName), predicted); }
   }
   wasPinch = pinch;
@@ -69,7 +74,7 @@ function placeHand() {
 // a new camera picture: handed to the graphics chip as it is (a video frame), or, where that is not offered, as a picture
 function setPicture(frame) {
   if (typeof THREE.VideoFrameTexture === 'function' && typeof VideoFrame !== 'undefined' && frame instanceof VideoFrame) {
-    if (!backTex || !backTex.isVideoFrameTexture) { if (backTex) backTex.dispose(); backTex = new THREE.VideoFrameTexture(); backTex.colorSpace = THREE.SRGBColorSpace; back.material.map = backTex; back.material.color.set(0xffffff); back.material.needsUpdate = true; }
+    if (!backTex || !backTex.isVideoFrameTexture) { if (backTex) backTex.dispose(); backTex = new THREE.VideoFrameTexture(); backTex.colorSpace = THREE.SRGBColorSpace; back.material.map = backTex; back.material.color.setScalar(back.userData.dim == null ? 1 : back.userData.dim); back.material.needsUpdate = true; }
     backTex.setFrame(frame); if (lastFrame) lastFrame.close(); lastFrame = frame;
   } else {
     if (!backTex || backTex.isVideoFrameTexture) { if (backTex) backTex.dispose(); backTex = new THREE.Texture(frame); backTex.colorSpace = THREE.SRGBColorSpace; back.material.map = backTex; back.material.color.set(0xffffff); back.material.needsUpdate = true; }
@@ -154,9 +159,24 @@ let font = null, wins = null, APPS = [], fontErr = '';
 async function startWindows() {
   fetch('https://tbirdpower3000.github.io/VR-Portal/apps.json').then((r) => r.json()).then((j) => { APPS = j.apps || []; }, () => {}); /* (VR Portal's own list: each app's short description; not waited for) */
   try { await coreReady; } catch (e) {}
-  try { font = await makeFont(THREE, core); wins = makeWindows(THREE, font, scene); wins.open(appFor('Settings'), predicted, true); } catch (e) { fontErr = (e && e.message) || String(e); }
+  try { font = await makeFont(THREE, core); wins = makeWindows(THREE, font, scene); wins.open(surroundingsApp(), predicted, true); } catch (e) { fontErr = (e && e.message) || String(e); }
 }
-function appFor(name) { const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
+// the Surroundings window: VR Portal's four choices and its scene, with the one in use marked
+function surroundingsApp() { const s = surr.state, v = s.value, scn = surr.label();
+  return { name: 'Surroundings', about: 'Your room, your room dimmed, or a scene round you. Pinch the scene' + String.fromCharCode(8217) + 's name for the next one.' + (s.wanted !== s.now ? ' (VR Portal' + String.fromCharCode(8217) + 's ' + s.wanted + ' is not here yet.)' : ''), buttons: [
+    { id: 'room', label: 'My room', selected: !s.dark && v === 0 }, { id: 'dim', label: 'Dimmed', selected: !s.dark && v === 0.5 },
+    { id: 'scene', label: 'Scene', selected: !s.dark && v === 1 }, { id: 'black', label: 'Black', selected: s.dark },
+    { id: 'next', label: scn, wide: true }] }; }
+function choose(id) {
+  if (wins.state.app !== 'Surroundings') return;
+  if (id === 'room' || id === 'dim' || id === 'scene') { surr.dark(false); surr.set(id === 'room' ? 0 : id === 'dim' ? 0.5 : 1); }
+  else if (id === 'black') surr.dark(true);
+  else if (id === 'next') { surr.next(); if (surr.state.value < 1 || surr.state.dark) { surr.dark(false); surr.set(1); } } /* (a new scene is shown at once) */
+  self.postMessage({ save: { vrHomeSurround: surr.state.value, vrHomeDark: surr.state.dark, vrHomeBackdrop: surr.state.now } }); /* (the page keeps them: VR Portal's own settings) */
+  const app = surroundingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true);
+}
+function appFor(name) { if (name === 'Surroundings' && surr) return surroundingsApp();
+  const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
   fwd.set(0, 0, -1).applyQuaternion(predicted); let best = -1, bestA = 4.5 * D;
@@ -182,6 +202,9 @@ async function prime() {
   const t0 = performance.now(); await startWindows();
   try { const c = new OffscreenCanvas(64, 36), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 36); setPicture(new VideoFrame(c, { timestamp: 0 })); camFrames = 0; } catch (e) {}
   handPts.visible = true; cam.quaternion.copy(predicted); cam.updateMatrixWorld();
+  const was = surr.state.now, wasV = surr.state.value, wasDark = surr.state.dark; surr.dark(false);
+  for (const n of surr.names) { surr.choose(n); surr.set(0.75); renderFrame(true); renderFrame(false); } /* (each scene once, half over the room, so choosing one later needs no new program) */
+  surr.choose(was); surr.state.wanted = saved.scene || was; surr.dark(wasDark); surr.set(wasV);
   renderFrame(!lens.on); renderFrame(lens.on); /* (the other way first: the one in use is left on the screen) */
   handPts.visible = false; if (wins && wins.state.warm) wins.close();
   try { bench = going ? null : await gpuBench(); } catch (e) { bench = null; } /* (not once Start has come: it would hold up the view) */
@@ -202,7 +225,7 @@ async function gpuBench() {
 }
 
 function draw(now) {
-  raf(draw);
+  raf(draw); surr.tick(performance.now());
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
   cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand();
@@ -210,13 +233,13 @@ function draw(now) {
   const t0 = performance.now(); renderFrame(lens.on);
   draws.push(performance.now() - t0); frames++;
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.canvas) {
-    W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
+    saved = m.surround || {}; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
@@ -229,6 +252,6 @@ self.onmessage = async (e) => {
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame) { if (back) setPicture(m.frame); else if (m.frame.close) m.frame.close(); } /* (a picture that came before the room was built is let go at once) */
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
-  if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); } /* (for the checks) */
+  if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); if (m.test.choose) choose(m.test.choose); } /* (for the checks) */
   if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; }; /* (the hand thread talks to this one directly) */
 };

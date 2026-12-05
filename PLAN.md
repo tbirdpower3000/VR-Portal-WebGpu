@@ -34,3 +34,8 @@ Decided along the way:
   Start (both with and without the lens, with a stand-in camera picture). On a desktop: 240 to 307 ms down to 53 ms.
 - Step 4 is measured before it is built: 0.4.2 times the graphics chip on 30 pictures with the lens fitting and 30
   without, before Start. On a desktop the two are 0.71 and 0.67 ms (nothing to gain there); the phone decides.
+- Step 5, first part (0.5.0): VR Portal's dial (room, dimmed, scene, black), its still Sky (its own painting code)
+  and Waves (its shader, rewritten in TSL; side by side with VR Portal's on r128, the same to within 1 of 255 in 99%
+  of pixels). Every scene is drawn once both ways before Start; the windows' shapes share materials from a pool and
+  a choice changes the window in place (a new material each time cost 27 to 40 ms). Still to come: the Hangar, the
+  notebook worlds, and the tile styles (Glass, Paper, Neon, Colour, Plain, Studio, Water, Notebook).

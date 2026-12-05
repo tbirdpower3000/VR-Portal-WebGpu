@@ -25,8 +25,15 @@ looking at Close and pinching closes it. The words are drawn from a distance fie
 letters in VR Portal's typeface, so they stay sharp at any size and distance; the window's shape is worked out on the
 graphics chip the same way.
 
+The fifth step brings VR Portal's surroundings across. The Surroundings tile chooses your room, your room dimmed, a
+scene in its place, or black. The scenes so far are VR Portal's still Sky and its moving Waves in three palettes
+(Tide, Heather, Ember), rewritten in three.js's shading language; drawn side by side with VR Portal's own, Waves
+matches it to within one step of colour. The choices are shared with VR Portal.
+
 ## Versions
 
+- 0.5.0: the Surroundings window: your room, dimmed, a scene or black, shared with VR Portal; VR Portal's Sky and
+  Waves (Tide, Heather, Ember), Waves rewritten for WebGPU. Windows can hold several choices.
 - 0.4.2: while it gets ready, the page times the graphics chip drawing with and without the lens fitting, and
   the report gives both.
 - 0.4.1: the view, the lens fitting, the letters and a window are all made before Start, while the start page

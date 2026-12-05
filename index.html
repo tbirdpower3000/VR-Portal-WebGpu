@@ -28,7 +28,7 @@
   <h1>VR Portal (WebGPU)</h1>
   <p>A rebuild of the VR Portal home screen. It draws the room through the camera, the tiles round you and the pointer, with WebGPU, in a background thread of its own; the turn of your head is predicted a moment ahead by a part written in Rust. Each eye's picture is fitted to the Cardboard's lenses, as in VR Portal.</p>
   <p>Put the phone in the viewer and look around: the tile under the ring lights up. When you are done, take the phone out and press Stop, then Copy report.</p>
-  <p>Show a hand to the camera, held low and in front of you: its points show as small dots. Pinch while the ring is on a tile to open its window; look at Close and pinch to close it. The apps themselves do not open yet.</p>
+  <p>Show a hand to the camera, held low and in front of you: its points show as small dots. Pinch while the ring is on a tile to open its window; look at Close and pinch to close it. The Surroundings tile chooses what is round you: your room, dimmed, a scene, or black. The other apps do not open yet.</p>
   <button id="go">Start</button> <span id="handNote" style="color:#9fb0c0">Getting ready...</span>
   <p><label><input type="checkbox" id="lensOn" checked /> Fit the picture to the Cardboard's lenses</label><br />
   <label>Picture size <output id="lensSizeO">100%</output><br /><input type="range" id="lensSize" min="80" max="125" step="1" value="100" style="width: 100%; max-width: 22em" /></label></p>
