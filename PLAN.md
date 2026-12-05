@@ -8,7 +8,7 @@ every way that is used.
 | 1 | The room (camera picture), the tiles and the pointer, drawn with WebGPU in a background thread | Pictures a second, the share late, and the worst gap, against the VR Portal home on the same phone |
 | 2 | Hand finding in a background thread of its own, sending only the hand's points | The view's late share with hands in view; how often the hand is found |
 | 3 | Windows, with words drawn as shapes (signed-distance fonts) so they stay sharp at any distance | Words readable through the lenses at 2.3 degrees |
-| 4 | Lens correction for the Cardboard viewer in the same pass as the drawing | Time to draw a picture |
+| 4 | Lens correction for the Cardboard viewer in the same pass as the drawing | Time to draw a picture. Measured and not built: see below |
 | 5 | The styles and scenes, one at a time, rewritten in three.js's shading language (TSL) | Each against its VR Portal version |
 | 6 | The tools: Bird tracker (BirdTrack plugs in as it is), Webcam, 3D viewer, the rest | Each tool's own checks |
 | 7 | Settings and calibrations read from VR Portal's (both sites share saved settings) | Nothing to set up again |
@@ -34,6 +34,9 @@ Decided along the way:
   Start (both with and without the lens, with a stand-in camera picture). On a desktop: 240 to 307 ms down to 53 ms.
 - Step 4 is measured before it is built: 0.4.2 times the graphics chip on 30 pictures with the lens fitting and 30
   without, before Start. On a desktop the two are 0.71 and 0.67 ms (nothing to gain there); the phone decides.
+  On the phone (5 Dec 2026, measured on the start page): 0.82 ms a picture with the fitting, 1.07 ms without, of
+  the 16.7 ms a picture has. The fitting costs the graphics chip nothing worth saving, so the single pass is not
+  built; the two-pass fitting (as VR Portal does it) stays. Step 4 is closed.
 - Step 5, first part (0.5.0): VR Portal's dial (room, dimmed, scene, black), its still Sky (its own painting code)
   and Waves (its shader, rewritten in TSL; side by side with VR Portal's on r128, the same to within 1 of 255 in 99%
   of pixels). Every scene is drawn once both ways before Start; the windows' shapes share materials from a pool and
