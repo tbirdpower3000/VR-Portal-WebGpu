@@ -8,9 +8,16 @@
 //!   head_at(t_ms) -> 1 or 0       the turn at t_ms into out_ptr()[0..4] (x, y, z, w); 0 if there is no reading yet
 //!   head_rate() -> degrees a second, how fast the head is turning now
 //!   head_set_max_lead(ms)         the furthest ahead it will guess (40 ms unless set)
+//!
+//! The hand (step 2): its 21 points steadied, and the pinch read from them.
+//!   hand_in_ptr()  63 numbers to fill (x, y, z of each point, as the hand finder gives them)
+//!   hand_update(t_ms) -> 1 if pinching      hand_out_ptr(): the steadied 63      hand_ratio(): thumb to index over hand size
+//!   hand_lost()   the hand has gone (the next look starts afresh)
 
 mod head;
+mod hand;
 pub use head::Head;
+pub use hand::Hand;
 
 static mut HEAD: Head = Head::new();
 static mut OUT: [f64; 4] = [0.0; 4];
@@ -33,3 +40,15 @@ pub extern "C" fn head_rate() -> f64 { unsafe { (*core::ptr::addr_of!(HEAD)).rat
 
 #[no_mangle]
 pub extern "C" fn head_set_max_lead(ms: f64) { unsafe { (*core::ptr::addr_of_mut!(HEAD)).max_lead = ms.max(0.0).min(100.0) } }
+
+static mut HAND: Hand = Hand::new();
+#[no_mangle]
+pub extern "C" fn hand_in_ptr() -> *mut f64 { unsafe { (*core::ptr::addr_of_mut!(HAND)).raw.as_mut_ptr() } }
+#[no_mangle]
+pub extern "C" fn hand_out_ptr() -> *const f64 { unsafe { (*core::ptr::addr_of!(HAND)).out.as_ptr() } }
+#[no_mangle]
+pub extern "C" fn hand_update(t: f64) -> i32 { unsafe { (*core::ptr::addr_of_mut!(HAND)).update(t) as i32 } }
+#[no_mangle]
+pub extern "C" fn hand_ratio() -> f64 { unsafe { (*core::ptr::addr_of!(HAND)).ratio } }
+#[no_mangle]
+pub extern "C" fn hand_lost() { unsafe { (*core::ptr::addr_of_mut!(HAND)).lost() } }

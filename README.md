@@ -15,8 +15,15 @@ quarter turn when the phone goes on its side into the viewer, so each eye gets i
 Each eye's picture is fitted to the 2015 Cardboard's lenses with the same figures as VR Portal, and the lens
 settings are shared with it.
 
+The second step finds the hand in a background thread of its own, with Google's MediaPipe hand finder on the
+graphics chip. The hand's points are steadied and the pinch is read by a part written in Rust, and they go straight to
+the drawing thread. A pinch while the ring is on a tile picks it; nothing opens yet. The hand finder gets ready while
+the start page is showing, so its one-off start-up pause does not reach the view.
+
 ## Versions
 
+- 0.3.0: hand finding in a background thread of its own, the hand steadied and its pinch read in Rust; a pinch on
+  a tile picks it. The hand finder gets ready before Start.
 - 0.2.0: each eye's picture fitted to the Cardboard's lenses, as in VR Portal (the setting and picture size are
   shared with it); a "Get the newest version" button on the start page.
 - 0.1.1: with rotation lock on, the view turns a quarter turn when the phone goes sideways into the viewer.
@@ -28,6 +35,8 @@ settings are shared with it.
 - **WebGPU,** through a current three.js (r178). Where WebGPU is not offered, three.js falls back to WebGL by itself.
 - **The camera picture is handed to the graphics chip as a video frame,** without first being drawn into a picture of
   its own.
+- **The hand is found in a thread of its own** and sent straight to the drawing thread, not through the page.
+- **Number work in Rust,** compiled to WebAssembly and run inside the threads: head prediction, the hand's smoothing and the pinch.
 - **Plain modules,** loaded directly by the browser, with no build step.
 
 The order of the work is in [PLAN.md](PLAN.md).

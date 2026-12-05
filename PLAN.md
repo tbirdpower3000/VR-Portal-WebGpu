@@ -18,3 +18,9 @@ every way that is used.
 Decided along the way:
 - three.js r178 or later, its WebGPU renderer, which falls back to WebGL where WebGPU is missing.
 - No build step: modules loaded by the browser.
+- As much of the number work as makes sense in Rust (WebAssembly, inside the threads); each heavy job in a thread of its own.
+- Lens correction (step 4) was brought forward in 0.2.0, as VR Portal does it: each eye drawn into a picture of its
+  own, then one pass through the lens's opposite stretch. Doing it in the same pass as the drawing is still to try.
+- Step 2: the hand finder's first look builds its graphics-chip programs (about three seconds, measured on a desktop),
+  and the whole graphics chip waits meanwhile. It is made on a blank picture while the start page shows. The first
+  sight of a real hand may still cost a pause of its own (its second model starts then): not yet measured.

@@ -9,7 +9,9 @@ const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
 let rot = 0; /* (a quarter turn, in degrees, when the page stays upright but the phone is on its side: the camera's picture comes upright to the page, so it is turned back) */
 let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = -1, backend = '';
-let lastFrame = null, frames = 0, camFrames = 0;
+let lastFrame = null, frames = 0, camFrames = 0, picAspect = 0.5625;
+// (step 2) the hand, as the hand thread last sent it: 21 points in parts of the camera's picture, steadied, and the pinch
+let hand = null, pinch = false, wasPinch = false, handPts = null, picks = 0, pickName = '', pickAt = 0, handMsgs = 0;
 const gaps = [], draws = []; let last = 0, sinceReport = 0;
 // the Rust part (head prediction), loaded once; until it is, the sensor's newest reading is used as it is
 let core = null, out = null; const LEAD_MS = 25; /* (from drawing a picture to its being on the screen, about one and a half pictures) */
@@ -42,6 +44,19 @@ function build(names) {
   // the pointer: a ring in the middle of the view, 1.25 m ahead
   ring = new THREE.Mesh(new THREE.RingGeometry(0.010, 0.014, 40), new THREE.MeshBasicMaterial({ color: 0xffd88a, depthTest: false, transparent: true }));
   ring.renderOrder = 30; ring.position.z = -1.25; cam.add(ring);
+  // the hand: 21 small dots where the camera sees its points, half a metre ahead (amber; green while pinching)
+  handPts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc94a, depthTest: false, transparent: true, opacity: 0.95 }), 21);
+  handPts.renderOrder = 40; handPts.frustumCulled = false; handPts.visible = false; cam.add(handPts);
+}
+const mtx = new THREE.Matrix4(), hp = new THREE.Vector3();
+function placeHand() {
+  if (!hand) { handPts.visible = false; return; }
+  const k = 2 * Math.tan((across * D) / 2);
+  for (let i = 0; i < 21; i++) { const px = (hand[i * 3] - 0.5) * k, py = (0.5 - hand[i * 3 + 1]) * k * picAspect, c = Math.cos(rot * D), s = Math.sin(rot * D); hp.set(px * c - py * s, px * s + py * c, -1).normalize().multiplyScalar(0.5); mtx.makeTranslation(hp.x, hp.y, hp.z); handPts.setMatrixAt(i, mtx); }
+  handPts.instanceMatrix.needsUpdate = true; handPts.material.color.set(pinch ? 0x6fe39a : 0xffc94a); handPts.visible = true;
+  // a pinch that closes while the ring is on a tile picks it (it swells for a moment; nothing opens yet)
+  if (pinch && !wasPinch && aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); }
+  wasPinch = pinch;
 }
 
 // a new camera picture: handed to the graphics chip as it is (a video frame), or, where that is not offered, as a picture
@@ -54,7 +69,7 @@ function setPicture(frame) {
     else { if (backTex.image && backTex.image.close) backTex.image.close(); backTex.image = frame; }
     backTex.needsUpdate = true;
   }
-  const fw = frame.displayWidth || frame.width, fh = frame.displayHeight || frame.height, k = 2 * Math.tan((across * D) / 2) * 90;
+  const fw = frame.displayWidth || frame.width, fh = frame.displayHeight || frame.height, k = 2 * Math.tan((across * D) / 2) * 90; picAspect = fh / fw;
   back.scale.set(k, (k * fh) / fw, 1); back.rotation.z = rot * D; /* (turned with the page's quarter turn undone: on the screen it lies as the camera took it) */ camFrames++;
 }
 
@@ -137,7 +152,8 @@ function draw(now) {
   raf(draw);
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
-  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim();
+  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand();
+  tiles.children.forEach((m, i) => { const s = i === aimed && performance.now() - pickAt < 300 && pickName === m.userData.name ? 1.18 : 1; m.scale.setScalar(s); });
   const t0 = performance.now(); stereo.update(cam);
   if (lens.on) lensRender(); else {
   renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
@@ -145,7 +161,7 @@ function draw(now) {
   renderer.setScissor(W / 2, 0, W / 2, H); renderer.setViewport(W / 2, 0, W / 2, H); renderer.render(scene, stereo.cameraR); }
   draws.push(performance.now() - t0); frames++;
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null } }); camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs } }); handMsgs = 0; camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
@@ -163,4 +179,5 @@ self.onmessage = async (e) => {
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame && back) setPicture(m.frame);
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
+  if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; }; /* (the hand thread talks to this one directly) */
 };
