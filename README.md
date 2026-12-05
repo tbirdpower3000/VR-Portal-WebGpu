@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.9.0: the 3D viewer: VR Portal's own viewer and models, pulled apart, gone through part by part and turned by
+  hand. Step 6 done.
 - 0.8.0: the Webcam: the phone's camera, or what you see, sent to a PC as a webcam, with VR Portal's own code and its
   PC page; a PC must be allowed on the phone first.
 - 0.7.0: the Bird tracker: BirdTrack follows small things moving against the sky, in a background thread of its own

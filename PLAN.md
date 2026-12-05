@@ -71,3 +71,12 @@ Decided along the way:
   gap 14 ms. (With the PC page in a tab of the same browser, its loading paused the view 67 to 80 ms: the same
   graphics card; not so with a PC of its own.) The sign moved up to 24 degrees: VR Portal's 14 covered a tall
   window's top lines. Next tool: the 3D viewer.
+- Step 6, third tool (0.9.0): the 3D viewer. VR Portal's 18-viewer.js unchanged, loaded with the other parts; its
+  models are VR Portal's (models/index.json, fetched when shown; vrHomeModel shared). The rebuild gives it the pointer
+  its home gives it (pinch on the model and turn the head to turn it) and a window below it (src/viewer.js).
+  Opening a model first held the view 120 to 160 ms, whatever the model: the viewer adds its lights as a model opens
+  and takes them away as it closes, and each change of the room's lights made three.js work out everything in the
+  room afresh. The same lights now stay in the room for good; with that, pooling the model's materials took the
+  first opening from 53 ms to 27 and the rest to 14 (each measured). The headset is opened once before Start, and
+  each model is prepared in the background before it is shown. Step 6 done; not here yet from VR Portal's viewer:
+  measures drawn on the model, the air flow and the heating run. Next: step 7, the settings carried over.

@@ -94,6 +94,7 @@ export function textMesh(THREE, font, words, o = {}) {
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx);
+  const nrm = new Float32Array(pos.length); for (let i = 2; i < nrm.length; i += 3) nrm[i] = 1; geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); /* (facing you: three.js asks for it once there are lights in the room, as the 3D viewer's are) */
   const mesh = new THREE.Mesh(geo, material(font, o.color || '#e9eef5'));
   const height = (font.capHeight + (lines.length - 1) * lineH) * em;
   if (o.align === 'center') geo.translate(0, height / 2, 0);

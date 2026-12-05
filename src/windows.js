@@ -75,7 +75,7 @@ export function makeWindows(THREE, font, scene) {
     if (was) { win.position.copy(was.p); win.quaternion.copy(was.q); }
     else {
       // where it opens: straight ahead of the head, level within 25 degrees up or down, facing you; it then stays put
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(headQ), yaw = Math.atan2(fwd.x, -fwd.z), pitch = Math.max(-25, Math.min(25, (Math.asin(Math.max(-1, Math.min(1, fwd.y))) * 180) / Math.PI)) * (Math.PI / 180);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(headQ), yaw = Math.atan2(fwd.x, -fwd.z), pitch = Math.max(-45, Math.min(25, (Math.asin(Math.max(-1, Math.min(1, fwd.y))) * 180) / Math.PI + (app.pitchShift || 0))) * (Math.PI / 180); /* (pitchShift: an app's window may open lower, as the 3D viewer's does, below its model) */
       win.position.set(Math.sin(yaw) * Math.cos(pitch) * DIST, Math.sin(pitch) * DIST, -Math.cos(yaw) * Math.cos(pitch) * DIST); win.lookAt(0, 0, 0);
     }
     if (warm) { const hot = textMesh(THREE, font, 'Close', { em: deg(sizes.button), color: GLASS.hotInk, align: 'center' }); hot.position.z = 0.004; win.add(hot);
