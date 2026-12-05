@@ -39,6 +39,9 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.11.0: step 8, the checks: a quick set and a matching set (what is drawn, side by side with VR Portal's own
+  pictures), run before each push and on GitHub after it; resting the ring picks only what the head was turned to, as
+  in VR Portal.
 - 0.10.0: step 7, settings carried over from VR Portal: its camera (the lens chosen, 1080p if chosen), with the room
   drawn at that lens's width; picking by resting the ring and by the viewer's button, as there.
 - 0.9.1: the Webcam's code is in its window's title, in larger letters, whatever the window shows.
@@ -91,6 +94,12 @@ The Webcam tile sends the phone's camera, or what you see, to a PC on the same n
 page shows it and OBS can turn it into a webcam. The phone and the PC find each other through a public introduction
 service (PeerJS) using a six-figure code; the picture itself goes directly between them and is not recorded. A PC
 that asks to watch waits until it is allowed on the phone.
+
+## Checks
+
+Two sets of checks run before each change is published and again on GitHub after it: a quick set (the app starts,
+draws, opens and closes its windows, picks by pinch, rest and the viewer's button, and its tools work), and a matching
+set, in which each scene and each tile style is drawn beside VR Portal's own and compared pixel by pixel.
 
 ## Requirements
 

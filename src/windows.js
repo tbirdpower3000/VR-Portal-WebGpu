@@ -80,7 +80,7 @@ export function makeWindows(THREE, font, scene) {
     }
     if (warm) { const hot = textMesh(THREE, font, 'Close', { em: deg(sizes.button), color: GLASS.hotInk, align: 'center' }); hot.position.z = 0.004; win.add(hot);
       win.rotateY(Math.PI); win.traverse((o) => { o.frustumCulled = false; }); scene.add(win); state.warm = true; return; }
-    scene.add(win); state.open = true; state.app = app.name; if (!was) state.opened++;
+    scene.add(win); state.open = true; state.app = app.name; state.openedAt = performance.now(); if (!was) state.opened++; /* (openedAt: when its buttons appeared, for resting: a thing that appears under the ring is not picked) */
     state.size = { titleDeg: sizes.title, bodyDeg: sizes.body, buttonDeg: sizes.button, closeAcrossDeg: 11 };
     if (was && was.hover) { state.hover = ''; win.updateMatrixWorld(true); } // (the ring's button is lit again on the next look)
   }

@@ -1,0 +1,60 @@
+name: Checks
+# The quick set and the matching set, on every push and pull request. GitHub's machines have no graphics card: the
+# rebuild draws there with WebGL in software, and the limits in the checks allow for that. The matching set needs
+# VR Portal's own code beside this, so its repository is fetched too.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  PLAYWRIGHT_VERSION: 1.48.0
+jobs:
+  quick:
+    name: Quick set
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - &cache
+        name: Keep the browser between runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.npm
+          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+      - &browser
+        name: Install the browser
+        run: |
+          npm install --no-save playwright@$PLAYWRIGHT_VERSION
+          npx playwright install --with-deps chromium
+      - name: The quick set
+        run: node tests/quick.test.cjs
+  match:
+    name: Matching set (against VR Portal's own pictures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: VR Portal, to match against
+        uses: actions/checkout@v4
+        with:
+          repository: tbirdpower3000/VR-Portal
+          path: vr-portal
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - *cache
+      - *browser
+      - name: The matching set
+        env:
+          VRP_DIR: ${{ github.workspace }}/vr-portal
+        run: node tests/match.test.cjs

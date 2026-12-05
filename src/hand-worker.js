@@ -48,4 +48,5 @@ function look(frame) {
 self.onmessage = (e) => { const m = e.data;
   if (m.port) toDraw = m.port;
   if (m.start) start(m.start);
+  if (m.fakeOff) fake = false; /* (for the checks: the made-up hand goes; no hand is seen after it) */
   if (m.frame) look(m.frame); };

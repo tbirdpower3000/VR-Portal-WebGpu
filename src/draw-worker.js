@@ -25,7 +25,7 @@ let lastFrame = null, frames = 0, camFrames = 0, picAspect = 0.5625;
 let hand = null, pinch = false, wasPinch = false, handPts = null, picks = 0, pickName = '', pickAt = 0, handMsgs = 0;
 const gaps = [], draws = []; let last = 0, sinceReport = 0, going = false, wantGo = false;
 function resize() { renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
-function go() { if (going) return; going = true; last = 0; sinceReport = 0; gaps.length = 0; draws.length = 0; raf(draw); }
+function go() { if (going) return; going = true; noArm = performance.now() + 3000; /* (nothing armed for 3 s after Start: VR Portal's settle) */ last = 0; sinceReport = 0; gaps.length = 0; draws.length = 0; raf(draw); }
 // the Rust part (head prediction), loaded once; until it is, the sensor's newest reading is used as it is
 let core = null, out = null; const LEAD_MS = 25; /* (from drawing a picture to its being on the screen, about one and a half pictures) */
 const abs = () => performance.timeOrigin + performance.now(); /* (a clock both threads share: the page sends its own readings on it) */
@@ -66,14 +66,32 @@ function pickNow(how) {
   else if (wins && wins.state.hover && wins.state.hover !== 'window') choose(wins.state.hover);
   else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (viewer && pickName !== '3D viewer') viewer.close(); if (wins) { wins.open(appFor(pickName), predicted); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
   else return false;
-  pickedBy[how]++; return true; /* (counted only when something was picked) */
+  pickedBy[how]++; armed = ''; fromT = 0; /* (after any pick nothing stays armed: in VR Portal the tiles step aside as a window opens, which forgets it; here they stay, so it is forgotten here) */ return true; /* (counted only when something was picked) */
 }
 // what the ring is on that a pick would act on: a window's button, or a tile
 const targetNow = () => (wins && wins.state.open && wins.state.hover && wins.state.hover !== 'window' ? 'w:' + wins.state.hover : aimed >= 0 ? 't:' + aimed : '');
+// A rest picks only a thing the ring was brought to, VR Portal's rule (its 03-pointer.js, "armed"), learnt on the phone:
+// tiles had opened themselves with no hand in view, from the head's own sway and from things appearing under the ring.
+//   - the thing was there before the ring came onto it (by 150 ms): a window opening under the ring is not picked;
+//   - the ring came onto it by a turn of the head, at least 2.5 degrees from where it pointed 0.9 s before, one way
+//     (back by more than 0.6 degrees is sway), counted for 2.5 s after it came on;
+//   - for 3 s after Start nothing is armed (the phone is still being put into the viewer).
+const APPROACH_DEG = 2.5, BACK_DEG = 0.6, ARM_WINDOW_MS = 2500, trail = [], fromV = new THREE.Vector3();
+let hoverWas = '', armed = '', fromT = 0, fromMax = 0, noArm = 0;
+const sinceOf = (t) => (t.startsWith('w:') ? (wins.state.openedAt || 0) : 0); /* (when it appeared: a window's buttons when it opened; the tiles are there from the start) */
+const startFrom = (now) => { let k = -1; for (let i = 0; i < trail.length; i++) { if (now - trail[i].t >= 900) k = i; else break; } if (k < 0) return -1;
+  fromV.copy(trail[k].v); let max = 0; for (let i = k + 1; i <= trail.length; i++) { const d = (i < trail.length ? trail[i].v : fwd).angleTo(fromV) / D; if (d > max) max = d; else if (d < max - BACK_DEG) return 0; } fromMax = max; return 1; };
+function arm(now, t) {
+  trail.push({ t: now, v: fwd.clone() }); while (trail.length && now - trail[0].t > 1500) trail.shift();
+  if (t !== hoverWas) { hoverWas = t; fromT = 0;
+    if (t && now > noArm && now - sinceOf(t) > 150) { const way = startFrom(now); if (way >= 0 && fwd.angleTo(fromV) / D >= APPROACH_DEG) armed = t; else if (way === 1) fromT = now; } }
+  if (t && fromT && armed !== t) { const d = fwd.angleTo(fromV) / D; if (d > fromMax) fromMax = d; else if (d < fromMax - BACK_DEG) fromT = 0; if (fromT && now - fromT <= ARM_WINDOW_MS && d >= APPROACH_DEG) armed = t; }
+  return !!t && armed === t;
+}
 function rest(now) {
-  const t = targetNow(), noHand = now - handSeenAt > NO_HAND_MS;
+  const t = targetNow(), noHand = now - handSeenAt > NO_HAND_MS, isArmed = arm(now, t);
   if (spent && t !== spent) spent = ''; /* (it has left the thing it picked: that thing can be picked again) */
-  if (restOn && noHand && t && t !== spent && now > cool) {
+  if (restOn && noHand && isArmed && t !== spent && now > cool) {
     if (dwellOn !== t) { dwellOn = t; dwellT = now; }
     fill = Math.min(1, (now - dwellT) / REST_MS);
     if (fill >= 1) { spent = t; cool = now + 600; dwellOn = ''; fill = 0; pickNow('rest'); }

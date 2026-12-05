@@ -1,0 +1,9 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="640" height="480"></canvas>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.webgpu.min.js';
+import { makeSurroundings } from '/wgpu/src/surroundings.js';
+const r = new THREE.WebGPURenderer({ canvas: document.getElementById('c') }); await r.init(); r.setPixelRatio(1); r.setSize(640, 480, false);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(80, 640 / 480, 0.1, 200); cam.rotation.set(5 * Math.PI / 180, 0.3, 0, 'YXZ');
+const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0 })); back.userData = {};
+const s = makeSurroundings(THREE, scene, back); s.choose('sky'); s.set(1); r.render(scene, cam); window.done = true;
+</script></body></html>

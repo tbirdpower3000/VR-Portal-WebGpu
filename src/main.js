@@ -6,7 +6,7 @@ import { makeStreamer } from './webcam-page.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -215,4 +215,4 @@ async function fresh() { $('freshNote').textContent = 'Getting the newest versio
 $('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;
 newest().then((n) => { if (n.failed) return; $('freshNote').textContent = n.newer ? 'A newer version is ready (' + n.v + '). Press the button to get it.' : 'You have the newest (version ' + VERSION + ').'; if (n.newer) $('fresh').className = ''; });
 $('lensOn').checked = LENS.on; $('lensSize').value = LENS.size; $('lensSizeO').textContent = LENS.size + '%'; $('lensOn').onchange = lensSave; $('lensSize').oninput = lensSave;
-window.__app = { start, stop, report, stats, LENS, newest, handStats, skyStats, cam: () => camS && { state: camS.state, code: camS.code, asking: !!camS.asking, viewers: camS.viewers }, skyTruth: (t) => { const P = (skyTestCv && skyTestCv.past) || []; let best = null; for (const x of P) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; return best; }, ready: () => drawReady && handStats.ready && skyStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };
+window.__app = { handOff: () => handW && handW.postMessage({ fakeOff: true }), start, stop, report, stats, LENS, newest, handStats, skyStats, cam: () => camS && { state: camS.state, code: camS.code, asking: !!camS.asking, viewers: camS.viewers }, skyTruth: (t) => { const P = (skyTestCv && skyTestCv.past) || []; let best = null; for (const x of P) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; return best; }, ready: () => drawReady && handStats.ready && skyStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };

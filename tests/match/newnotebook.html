@@ -1,0 +1,10 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="640" height="480"></canvas>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.webgpu.min.js';
+import { makeSurroundings } from '/wgpu/src/surroundings.js';
+const q = new URLSearchParams(location.search), yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0);
+const r = new THREE.WebGPURenderer({ canvas: document.getElementById('c') }); await r.init(); r.setPixelRatio(1); r.setSize(640, 480, false);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(80, 640 / 480, 0.1, 200); cam.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, 'YXZ');
+const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0 })); back.userData = {};
+const s = makeSurroundings(THREE, scene, back); await s.loadInk(); s.choose('notebook'); s.set(1); s.tick(100000); r.render(scene, cam); window.done = true;
+</script></body></html>

@@ -1,0 +1,11 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="640" height="480"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const VRE = {}; window.VRE = VRE; const q = new URLSearchParams(location.search), yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0);
+(async () => {
+  for (const f of ['29-notebook.js', '30-inkworld.js']) new Function('VRE', 'THREE', await (await fetch('/vrp/v2/src/parts/' + f)).text())(VRE, THREE);
+  const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') }); r.setPixelRatio(1);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(80, 640 / 480, 0.1, 200); cam.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, 'YXZ');
+  const m = VRE.inkWorld.make(), sky = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 24), m); sky.renderOrder = -10; sky.frustumCulled = false; sky.scale.x = -1; scene.add(sky); /* (as VR Portal's see-through part makes its sky) */
+  VRE.inkWorld.attach(sky, true); VRE.inkWorld.update(m, 100000); r.render(scene, cam); window.done = true; })();
+</script></body></html>

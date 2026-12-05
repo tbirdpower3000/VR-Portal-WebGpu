@@ -1,0 +1,14 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="320" height="320"></canvas>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.webgpu.min.js';
+import { makeWater } from '/wgpu/src/water.js';
+import { loadVRPortal } from '/wgpu/src/vrportal-parts.js';
+const VRE = await loadVRPortal(THREE, { vrStyle: 'water' }, () => {}, ['01-sizes.js', '13-styles.js', '14-icons.js', '28-water.js']);
+const r = new THREE.WebGPURenderer({ canvas: document.getElementById('c') }); await r.init(); r.setPixelRatio(1); r.setSize(320, 320, false); r.setClearColor(0x202020);
+const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
+const tile = new THREE.Mesh(); tile.userData = { app: { name: 'Paint', color: '#c0398a' } }; group.add(tile);
+const w = makeWater(THREE, VRE, { size: { TW: 600 / 156, TH: 420 / 156 }, group }, scene), cam = new THREE.PerspectiveCamera(60, 1, 0.1, 10); cam.lookAt(0, 0, -1);
+const q = new THREE.Quaternion(); for (let i = 0; i < 60; i++) w.update(1000 + i * 16, q, 0);
+const m = w.meshes[0]; tile.position.set(0, -m.position.y, -1.2);
+r.render(scene, cam); window.done = true;
+</script></body></html>

@@ -1,0 +1,11 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/vrp/v2/vr-engine.js"></script>
+<script>
+// VR Portal's real engine on an ordinary page, its tile picture drawn by the same lines of 06-home.js
+(async () => {
+  const VRE = window.VRE; new Function('VRE', 'THREE', 'document', await (await fetch('/wgpu/src/vrportal/06-home-card.js').then((r) => r.text())))(VRE, THREE, document);
+  await VRE.type.ready; const apps = (await (await fetch('/vrp/apps.json')).json()).apps;
+  window.tile = async (style, name) => { VRE.setStyle(style); const app = apps.find((a) => a.name === name); const c = VRE.card(app).image; return c.toDataURL('image/png'); };
+  window.done = true; })();
+</script></body></html>

@@ -1,0 +1,9 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="640" height="480"></canvas>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.webgpu.min.js';
+import { wavesMaterial } from '/wgpu/src/surroundings.js';
+const name = new URLSearchParams(location.search).get('p') || 'tide', r = new THREE.WebGPURenderer({ canvas: document.getElementById('c') }); await r.init(); r.setPixelRatio(1); r.setSize(640, 480, false);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(80, 640 / 480, 0.1, 200); cam.rotation.set(10 * Math.PI / 180, 0, 0, 'YXZ');
+const m = wavesMaterial(THREE, name), t = 100, PERIOD = 400 * Math.PI, tt = ((t % PERIOD) + PERIOD) % PERIOD; m.userData.phase.value.set(...[0.05, 0.04, 0.03, 0.06].map((k) => (tt * k) % (2 * Math.PI)));
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(60, 48, 24), m)); r.render(scene, cam); window.done = true;
+</script></body></html>

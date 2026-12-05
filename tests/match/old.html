@@ -1,0 +1,12 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="640" height="480"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// VR Portal's own Waves, from its engine source, drawn by three.js r128 as VR Portal does
+const VRE = {}; window.VRE = VRE;
+fetch('/vrp/v2/src/parts/16-backdrop.js').then(r => r.text()).then((src) => {
+  new Function('VRE', 'THREE', src)(VRE, THREE);
+  const name = new URLSearchParams(location.search).get('p') || 'tide', r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') }); r.setPixelRatio(1);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(80, 640 / 480, 0.1, 200); cam.rotation.set(10 * Math.PI / 180, 0, 0, 'YXZ');
+  const m = VRE.backdrop.make(name); VRE.backdrop.update(m, 100000);
+  const s = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 24), m); scene.add(s); r.render(scene, cam); window.done = true; });
+</script></body></html>

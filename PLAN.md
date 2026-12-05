@@ -92,3 +92,11 @@ Decided along the way:
   order and layout (its tiles are a different set), video, paint, floor lines, gestures, two hands, the drawn hand, and
   the pinch VR Portal learns (vrPinchHands, used there only with 'Pinch learns' on; its usual levels, 0.30 and 0.48,
   are the rebuild's). Next: step 8, the report, the checks and the grade, as in VR Portal.
+- Step 8 (0.11.0): tests/quick.test.cjs (24 checks, about 70 s: files, refresh list, version; ready, drawing, VR
+  Portal's tiles, a window by pinch and Close, every scene, a style, the 3D viewer, the Webcam window, resting and
+  the viewer's button, the report's lines, a second Start; the phone on its side; the Bird tracker on a made-up sky);
+  tests/match.test.cjs (30 matches against VR Portal's own pictures: the scenes from several sides, the water, two
+  tiles in each of the eight styles); scripts/prepush.cjs (the gate); .github/workflows/checks.yml (both on every
+  push; VR Portal fetched for the matching set). Writing the quick set showed resting picked without VR Portal's
+  arming rule (a window opening under the ring, a tile once armed staying armed): its rule is now here. The report
+  itself was built up step by step and the quick set checks its lines. Next: step 9, the games through an adapter.
