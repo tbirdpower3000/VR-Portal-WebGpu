@@ -32,3 +32,5 @@ Decided along the way:
 - 0.4.1: on the phone, 0.4.0 paused 1.2 s in its first seconds (lens pictures, letters, windows and their programs
   all made at Start). The drawing thread now starts with the page and draws everything once, out of sight, before
   Start (both with and without the lens, with a stand-in camera picture). On a desktop: 240 to 307 ms down to 53 ms.
+- Step 4 is measured before it is built: 0.4.2 times the graphics chip on 30 pictures with the lens fitting and 30
+  without, before Start. On a desktop the two are 0.71 and 0.67 ms (nothing to gain there); the phone decides.

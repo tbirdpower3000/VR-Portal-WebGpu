@@ -27,6 +27,8 @@ graphics chip the same way.
 
 ## Versions
 
+- 0.4.2: while it gets ready, the page times the graphics chip drawing with and without the lens fitting, and
+  the report gives both.
 - 0.4.1: the view, the lens fitting, the letters and a window are all made before Start, while the start page
   shows, so the first seconds after Start no longer pause; the start page says when it is ready. Each Start makes a
   report of its own.

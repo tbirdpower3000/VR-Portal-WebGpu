@@ -184,7 +184,21 @@ async function prime() {
   handPts.visible = true; cam.quaternion.copy(predicted); cam.updateMatrixWorld();
   renderFrame(!lens.on); renderFrame(lens.on); /* (the other way first: the one in use is left on the screen) */
   handPts.visible = false; if (wins && wins.state.warm) wins.close();
-  self.postMessage({ primed: true, ms: performance.now() - t0 });
+  try { bench = going ? null : await gpuBench(); } catch (e) { bench = null; } /* (not once Start has come: it would hold up the view) */
+  self.postMessage({ primed: true, ms: performance.now() - t0, bench });
+}
+
+// (step 4, measured first) What the lens fitting costs the graphics chip: before Start, out of sight, 30 pictures are
+// drawn with it and 30 without, and the time until the graphics chip has finished each set is taken (WebGPU's
+// onSubmittedWorkDone, which every WebGPU browser has). Worth doing the fitting in the same pass as the drawing only
+// if the difference is a real share of a picture's 16.7 ms.
+let bench = null;
+async function gpuBench() {
+  const q = renderer.backend && renderer.backend.device && renderer.backend.device.queue; if (!q || !q.onSubmittedWorkDone) return null;
+  const N = 30, one = async (fitted) => { if (going) throw new Error('Start came first'); await q.onSubmittedWorkDone(); const t = performance.now(); for (let i = 0; i < N; i++) renderFrame(fitted); await q.onSubmittedWorkDone(); return (performance.now() - t) / N; };
+  await one(true); await one(false); /* (a first round of each, not counted) */
+  const off = await one(false), on = await one(true), off2 = await one(false), on2 = await one(true);
+  return { on: +((on + on2) / 2).toFixed(2), off: +((off + off2) / 2).toFixed(2), eyePx: lens.ew ? lens.ew + 'x' + lens.eh : '', screenPx: Math.round(W * renderer.getPixelRatio()) + 'x' + Math.round(H * renderer.getPixelRatio()) };
 }
 
 function draw(now) {

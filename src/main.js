@@ -5,7 +5,7 @@
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.4.1';
+const VERSION = '0.4.2';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -43,7 +43,7 @@ let handW = null, handBusy = false, handStats = { seconds: 0, looks: 0, found: 0
 // seconds, while the lens's eye pictures, the letters, the windows and their graphics-chip programs were all made at
 // once). It makes them all, and draws each once out of sight, while the start page is up; Start then only starts the
 // pictures. Made again after Stop, on a new canvas (a canvas is handed to a thread only once).
-let drawReady = false, drawPrimeMs = 0, running = false;
+let drawReady = false, drawPrimeMs = 0, running = false, gpuBench = null;
 function readyNote() { $('handNote').textContent = drawReady && handStats.ready ? (handStats.delegate.startsWith('not running') ? 'Ready (the hand finder could not start; the rest works without it).' : 'Ready.') : 'Getting ready...'; }
 function drawStart() {
   if (!('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return;
@@ -53,7 +53,7 @@ function drawStart() {
   worker.onmessage = (e) => { const m = e.data;
     if (m.error) { $('msg').textContent = m.error; if (running) stop(); }
     if (m.ready) { stats.backend = m.backend; }
-    if (m.primed) { drawReady = true; drawPrimeMs = m.ms; readyNote(); }
+    if (m.primed) { drawReady = true; drawPrimeMs = m.ms; gpuBench = m.bench; readyNote(); }
     if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
   const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
@@ -106,6 +106,7 @@ function report() {
     'Screen ' + innerWidth + 'x' + innerHeight + ' points, ' + Math.min(devicePixelRatio || 1, 2.5) + ' pixels a point, both eyes; ' + secs + ' s',
     'Lens: ' + (stats.lens && stats.lens.fov ? 'fitted to the 2015 Cardboard, picture size ' + stats.lens.size + '%; each eye drawn ' + stats.lens.ew + 'x' + stats.lens.eh + ' pixels, seeing ' + Math.round(stats.lens.fov.outer + stats.lens.fov.inner) + ' degrees across and ' + Math.round(stats.lens.fov.up + stats.lens.fov.down) + ' up and down' : 'not fitted (switched off)'),
     'Windows: ' + (stats.windows ? stats.windows.opened + ' opened, ' + stats.windows.closed + ' closed by Close' + (stats.windows.open ? ', ' + stats.windows.open + ' open at Stop' : '') + (stats.windows.size ? '; words ' + stats.windows.size.bodyDeg + ' degrees tall (titles ' + stats.windows.size.titleDeg + '), Close ' + stats.windows.size.closeAcrossDeg + ' degrees across' : '') : 'none opened') + '; letters: ' + (stats.font ? (stats.font.error ? 'could not be made (' + stats.font.error + ')' : stats.font.face + ', ' + (stats.font.sdf ? 'sharp at any size (a distance field made by the Rust part in ' + stats.font.sdfMs + ' ms)' : 'from a plain picture (the Rust part was not in)') + ', ready in ' + stats.font.ms + ' ms') : 'not made'),
+    'Graphics chip, measured before Start: ' + (gpuBench ? 'a picture takes ' + gpuBench.on + ' ms with the lens fitting (eyes ' + gpuBench.eyePx + ', screen ' + gpuBench.screenPx + '), ' + gpuBench.off + ' ms without' : 'not measured (the graphics chip cannot say when it is done here)'),
     'Pictures (drawing thread): ' + (stats.pictures / secs).toFixed(1) + ' a second; ' + Math.round((100 * stats.late) / Math.max(1, stats.pictures)) + '% late (over 25 ms); worst gap ' + Math.round(stats.worst) + ' ms (' + Math.round(stats.startWorst || 0) + ' ms while starting' + (handStats.readyAtStart ? '' : ', with the hand finder still warming up') + '); drawing ' + (d.length ? d[d.length >> 1].toFixed(2) : '-') + ' ms a picture',
     'The page itself: ' + (pg.length ? (1000 * pg.length / pg.reduce((a, b) => a + b, 0)).toFixed(1) + ' a second, worst gap ' + Math.round(pg[pg.length - 1]) + ' ms' : '-'),
     'Camera: ' + (video && video.videoWidth ? video.videoWidth + 'x' + video.videoHeight : camSize) + ', ' + Math.round(stats.camFrames / secs) + ' pictures a second reached the drawing thread, as ' + (typeof VideoFrame !== 'undefined' ? 'video frames' : 'pictures'),
