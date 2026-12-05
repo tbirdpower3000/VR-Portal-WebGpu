@@ -10,11 +10,12 @@ import { makeSurroundings } from './surroundings.js';
 import { makeTiles } from './tiles.js';
 import { makeWater } from './water.js';
 import { makeSkyMarks } from './skymarks.js';
+import { makeWebcam } from './webcam.js';
 import { loadVRPortal } from './vrportal-parts.js';
 
 const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
-let surr = null, saved = {}, NAMES = [], VREP = null, tilesApi = null, waterApi = null, vrErr = '', skyMarks = null, sky = { on: false, res: 0, width: 0, looks: 0 }; /* (VREP: VR Portal's own drawing code, loaded; tilesApi: the tiles drawn by it) */
+let surr = null, saved = {}, NAMES = [], VREP = null, tilesApi = null, waterApi = null, vrErr = '', webcam = null, camPending = null, skyMarks = null, sky = { on: false, res: 0, width: 0, looks: 0 }; /* (VREP: VR Portal's own drawing code, loaded; tilesApi: the tiles drawn by it) */
  /* (the surroundings, and the choices VR Portal saved) */
 let rot = 0; /* (a quarter turn, in degrees, when the page stays upright but the phone is on its side: the camera's picture comes upright to the page, so it is turned back) */
 let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = -1, backend = '';
@@ -41,6 +42,7 @@ function build(names) {
   back.renderOrder = -20; back.position.z = -90; cam.add(back);
   // (step 5) what is round you: the room, dimmed, a scene, or black (VR Portal's own dial and scenes)
   skyMarks = makeSkyMarks(THREE, scene); /* (step 6: what the sky tracker follows) */
+  webcam = makeWebcam(THREE, cam); if (camPending) webcam.set(camPending); /* (step 6: the Webcam's window and its Sending sign) */
   surr = makeSurroundings(THREE, scene, back); surr.choose(saved.scene || 'sky'); surr.dark(!!saved.dark); surr.set(+saved.value || 0);
   // the tiles: made before Start, each drawn by VR Portal's own code in the style in use (setupTiles, tiles.js)
   tiles = new THREE.Group(); scene.add(tiles); NAMES = names;
@@ -165,6 +167,7 @@ function surroundingsApp() { const s = surr.state, v = s.value, scn = surr.label
     { id: 'next', label: scn, wide: true }] }; }
 function choose(id) {
   if (wins.state.app === 'Bird tracker' && id.startsWith('sky:')) { chooseSky(id); return; }
+  if (wins.state.app === 'Webcam' && id.startsWith('cam:')) { const req = webcam.choose(id); if (req) self.postMessage({ camCtl: req }); return; } /* (the page does it, and says how it stands) */
   if (wins.state.app === 'Settings' && id.startsWith('style:')) { VREP.setStyle(id.slice(6)); tilesApi.restyle(); const app = settingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true); return; } /* (VR Portal's setStyle saves it as vrStyle, as there) */
   if (wins.state.app !== 'Surroundings') return;
   if (id === 'room' || id === 'dim' || id === 'scene') { surr.dark(false); surr.set(id === 'room' ? 0 : id === 'dim' ? 0.5 : 1); }
@@ -173,7 +176,7 @@ function choose(id) {
   self.postMessage({ save: { vrHomeSurround: surr.state.value, vrHomeDark: surr.state.dark, vrHomeBackdrop: surr.state.now } }); /* (the page keeps them: VR Portal's own settings) */
   const app = surroundingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true);
 }
-function appFor(name) { if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
+function appFor(name) { if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
   const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
@@ -223,7 +226,7 @@ async function prime() {
   const t0 = performance.now(); await setupTiles(); await startWindows();
   try { const c = new OffscreenCanvas(64, 36), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 36); setPicture(new VideoFrame(c, { timestamp: 0 })); camFrames = 0; } catch (e) {}
   handPts.visible = true; cam.quaternion.copy(predicted); cam.updateMatrixWorld();
-  skyMarks.set([{ dir: [0, 0, -1], ahead: [0.1, 0, -1], sure: 1, size: 0.02 }], abs()); skyMarks.update(abs()); /* (the marks drawn once too) */
+  skyMarks.set([{ dir: [0, 0, -1], ahead: [0.1, 0, -1], sure: 1, size: 0.02 }], abs()); skyMarks.update(abs()); webcam.sign.visible = true; /* (the marks and the Sending sign drawn once too) */
   try { await surr.loadInk(VREP); } catch (e) { surr.state.inkErr = (e && e.message) || String(e); } /* (the Notebook's picture of ink) */
   const was = surr.state.wanted, wasV = surr.state.value, wasDark = surr.state.dark; surr.dark(false);
   for (const n of surr.names) { surr.choose(n); surr.set(0.75); renderFrame(true); renderFrame(false); } /* (each scene once, half over the room, so choosing one later needs no new program) */
@@ -231,7 +234,7 @@ async function prime() {
   if (waterApi) { waterApi.meshes.forEach((m) => { m.visible = true; }); waterApi.flood.visible = true; } /* (the Water style's water and burst drawn once too) */
   renderFrame(!lens.on); renderFrame(lens.on); /* (the other way first: the one in use is left on the screen) */
   if (waterApi) { const on = VREP.styleName === 'water'; waterApi.meshes.forEach((m) => { m.visible = on; }); waterApi.state.on = on; waterApi.flood.visible = false; }
-  handPts.visible = false; skyMarks.set([], 0); skyMarks.update(abs()); if (wins && wins.state.warm) wins.close();
+  handPts.visible = false; webcam.sign.visible = false; skyMarks.set([], 0); skyMarks.update(abs()); if (wins && wins.state.warm) wins.close();
   try { bench = going ? null : await gpuBench(); } catch (e) { bench = null; } /* (not once Start has come: it would hold up the view) */
   self.postMessage({ primed: true, ms: performance.now() - t0, bench });
 }
@@ -253,7 +256,7 @@ function draw(now) {
   raf(draw); surr.tick(performance.now()); if (tilesApi) tilesApi.step();
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
-  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs());
+  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs()); webcam.tick(performance.now());
   tiles.children.forEach((m, i) => { const s = i === aimed && performance.now() - pickAt < 300 && pickName === m.userData.name ? 1.18 : 1; m.scale.setScalar(s); });
   const t0 = performance.now(); renderFrame(lens.on);
   draws.push(performance.now() - t0); frames++;
@@ -280,6 +283,8 @@ self.onmessage = async (e) => {
   if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); if (m.test.choose) choose(m.test.choose);
     if (m.test.tile != null && tilesApi) { if (m.test.style) { VREP.setStyle(m.test.style); tilesApi.draw(m.test.tile); } tilesApi.group.children[m.test.tile].material.map.image.convertToBlob().then((b) => b.arrayBuffer()).then((buf) => self.postMessage({ testTile: buf }, [buf])); } } /* (for the checks) */
   if (m.skyPort) { if (m.skyRes != null) sky.res = m.skyRes; m.skyPort.onmessage = (ev) => { const s = ev.data; skyMarks.set(s.sky, s.t); }; } /* (the sky tracker talks to this thread directly) */
+  if (m.camState && !webcam) camPending = m.camState; /* (Start came before the room was built: kept for then) */
+  if (m.camState && webcam) { webcam.set(m.camState); const here = wins && wins.state.app === 'Webcam'; if (wins && (here || m.camState.asking)) wins.open(webcam.app(), predicted, false, here); } /* (a PC asking opens the window, as in VR Portal) */
   if (m.skyStatus) { sky.width = m.skyStatus.width; sky.looks = m.skyStatus.looks; if (wins && wins.state.app === 'Bird tracker') wins.update(birdApp()); }
   if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; }; /* (the hand thread talks to this one directly) */
 };

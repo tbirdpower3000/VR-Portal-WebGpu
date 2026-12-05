@@ -48,7 +48,7 @@ export function makeWindows(THREE, font, scene) {
   function open(app, headQ, warm, keep) {
     const was = keep && win ? { p: win.position.clone(), q: win.quaternion.clone(), hover: state.hover } : null;
     if (win) { close(); state.closed--; } // (replacing a window is not closing one)
-    const W = deg(app.buttons ? 34 : 30), pad = deg(2.4), inner = W - 2 * pad; /* (wider with choices: two to a row, each on one line) */
+    const W = deg(app.width || (app.buttons ? 34 : 30)), pad = deg(2.4), inner = W - 2 * pad; /* (wider with choices: two to a row, each on one line; an app may ask for more) */
     const title = textMesh(THREE, font, app.name, { em: deg(sizes.title), color: GLASS.ink, maxWidth: inner });
     const body = textMesh(THREE, font, app.about || '', { em: deg(sizes.body), color: GLASS.soft, maxWidth: inner, lineHeight: 1.35 });
     const btnW = deg(11), btnH = deg(4.4), gap = deg(2.0), half = (inner - gap * 0.6) / 2;

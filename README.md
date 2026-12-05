@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.8.0: the Webcam: the phone's camera, or what you see, sent to a PC as a webcam, with VR Portal's own code and its
+  PC page; a PC must be allowed on the phone first.
 - 0.7.0: the Bird tracker: BirdTrack follows small things moving against the sky, in a background thread of its own
   with its heaviest step on the graphics chip, and each is ringed where it is in the room.
 - 0.6.0: VR Portal's tiles and its eight styles, drawn by VR Portal's own code; the style is chosen in the Settings
@@ -77,6 +79,13 @@ shared with VR Portal.
 
 The order of the work is in [PLAN.md](PLAN.md). Phone results for VR Portal and this rebuild are logged side by side in
 [COMPARISON.md](COMPARISON.md).
+
+## The Webcam
+
+The Webcam tile sends the phone's camera, or what you see, to a PC on the same network, where VR Portal's webcam
+page shows it and OBS can turn it into a webcam. The phone and the PC find each other through a public introduction
+service (PeerJS) using a six-figure code; the picture itself goes directly between them and is not recorded. A PC
+that asks to watch waits until it is allowed on the phone.
 
 ## Requirements
 

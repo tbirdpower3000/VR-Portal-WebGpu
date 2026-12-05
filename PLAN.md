@@ -63,3 +63,11 @@ Decided along the way:
   the hand finder. VR Portal's saved settings: vrSkyRes, vrSkyCal-landscape and -portrait. Checked with a made-up sky
   (?skytest=1): a thing crossing at 10 degrees a second followed in 99% of looks, each ring within 0.2 degrees of it.
   Not yet: the close-up window, the recogniser (birds, animals), the zoom. Next tools: Webcam, 3D viewer.
+- Step 6, second tool (0.8.0): the Webcam. VR Portal's 44-stream.js copied unchanged and run on the page (it needs
+  the camera's stream; src/webcam-page.js), the PC pointed at VR Portal's own webcam.html; the window, the question
+  when a PC asks, and the Sending sign in the drawing thread (src/webcam.js). The code is VR Portal's (vrStreamCode).
+  Checked with VR Portal's webcam.html in a second browser: asked, allowed, the camera received at 1280x720, and
+  what you see at 852x393 (captured from the canvas the drawing thread draws into); the view meanwhile 0% late, worst
+  gap 14 ms. (With the PC page in a tab of the same browser, its loading paused the view 67 to 80 ms: the same
+  graphics card; not so with a PC of its own.) The sign moved up to 24 degrees: VR Portal's 14 covered a tall
+  window's top lines. Next tool: the 3D viewer.
