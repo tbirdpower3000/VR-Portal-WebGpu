@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.7.0: the Bird tracker: BirdTrack follows small things moving against the sky, in a background thread of its own
+  with its heaviest step on the graphics chip, and each is ringed where it is in the room.
 - 0.6.0: VR Portal's tiles and its eight styles, drawn by VR Portal's own code; the style is chosen in the Settings
   window and shared with VR Portal, the Water style's water moving as there. Step 5 done.
 - 0.5.3: VR Portal's Notebook scene, its drawing made by VR Portal's own code, its boat and gulls moving as there.
@@ -69,6 +71,8 @@ shared with VR Portal.
   its own.
 - **The hand is found in a thread of its own** and sent straight to the drawing thread, not through the page.
 - **Number work in Rust,** compiled to WebAssembly and run inside the threads: head prediction, the hand's smoothing and the pinch.
+- **The sky tracker has a thread of its own too:** BirdTrack, from the Bird-Tracking project, sends what it follows
+  straight to the drawing thread.
 - **Plain modules,** loaded directly by the browser, with no build step.
 
 The order of the work is in [PLAN.md](PLAN.md). Phone results for VR Portal and this rebuild are logged side by side in
@@ -81,5 +85,5 @@ page says if either is missing.
 
 ## Licence
 
-Apache 2.0, as VR Portal. The words are set in Inter (SIL Open Font Licence), loaded from VR Portal's own copy. The
+Apache 2.0, as VR Portal. BirdTrack comes from the Bird-Tracking project, unchanged. The words are set in Inter (SIL Open Font Licence), loaded from VR Portal's own copy. The
 hand finder is Google's MediaPipe (Apache 2.0).

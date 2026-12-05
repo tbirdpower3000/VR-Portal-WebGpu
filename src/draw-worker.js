@@ -9,11 +9,12 @@ import { makeWindows } from './windows.js';
 import { makeSurroundings } from './surroundings.js';
 import { makeTiles } from './tiles.js';
 import { makeWater } from './water.js';
+import { makeSkyMarks } from './skymarks.js';
 import { loadVRPortal } from './vrportal-parts.js';
 
 const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
-let surr = null, saved = {}, NAMES = [], VREP = null, tilesApi = null, waterApi = null, vrErr = ''; /* (VREP: VR Portal's own drawing code, loaded; tilesApi: the tiles drawn by it) */
+let surr = null, saved = {}, NAMES = [], VREP = null, tilesApi = null, waterApi = null, vrErr = '', skyMarks = null, sky = { on: false, res: 0, width: 0, looks: 0 }; /* (VREP: VR Portal's own drawing code, loaded; tilesApi: the tiles drawn by it) */
  /* (the surroundings, and the choices VR Portal saved) */
 let rot = 0; /* (a quarter turn, in degrees, when the page stays upright but the phone is on its side: the camera's picture comes upright to the page, so it is turned back) */
 let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = -1, backend = '';
@@ -39,6 +40,7 @@ function build(names) {
   back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false, depthWrite: false }));
   back.renderOrder = -20; back.position.z = -90; cam.add(back);
   // (step 5) what is round you: the room, dimmed, a scene, or black (VR Portal's own dial and scenes)
+  skyMarks = makeSkyMarks(THREE, scene); /* (step 6: what the sky tracker follows) */
   surr = makeSurroundings(THREE, scene, back); surr.choose(saved.scene || 'sky'); surr.dark(!!saved.dark); surr.set(+saved.value || 0);
   // the tiles: made before Start, each drawn by VR Portal's own code in the style in use (setupTiles, tiles.js)
   tiles = new THREE.Group(); scene.add(tiles); NAMES = names;
@@ -162,6 +164,7 @@ function surroundingsApp() { const s = surr.state, v = s.value, scn = surr.label
     { id: 'scene', label: 'Scene', selected: !s.dark && v === 1 }, { id: 'black', label: 'Black', selected: s.dark },
     { id: 'next', label: scn, wide: true }] }; }
 function choose(id) {
+  if (wins.state.app === 'Bird tracker' && id.startsWith('sky:')) { chooseSky(id); return; }
   if (wins.state.app === 'Settings' && id.startsWith('style:')) { VREP.setStyle(id.slice(6)); tilesApi.restyle(); const app = settingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true); return; } /* (VR Portal's setStyle saves it as vrStyle, as there) */
   if (wins.state.app !== 'Surroundings') return;
   if (id === 'room' || id === 'dim' || id === 'scene') { surr.dark(false); surr.set(id === 'room' ? 0 : id === 'dim' ? 0.5 : 1); }
@@ -170,7 +173,7 @@ function choose(id) {
   self.postMessage({ save: { vrHomeSurround: surr.state.value, vrHomeDark: surr.state.dark, vrHomeBackdrop: surr.state.now } }); /* (the page keeps them: VR Portal's own settings) */
   const app = surroundingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true);
 }
-function appFor(name) { if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
+function appFor(name) { if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
   const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
@@ -204,12 +207,23 @@ async function setupTiles() {
 // an app as VR Portal lists it (its icon and colour), for its tile
 function appObj(name) { const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name)); return a ? Object.assign({}, a, { name: a.name }) : { name, icon: name[0], color: '#35507a' }; }
 // the Settings window: VR Portal's eight styles, the one in use marked
+// the Bird tracker window: follow the sky (BirdTrack, in its own thread) on or off, and the picture's width it looks at
+const RES = [0, 320, 640, 960, 1280, 1920];
+function birdApp() { const w = sky.res ? String(sky.res) : 'Auto' + (sky.on && sky.width ? ' (' + sky.width + ')' : ' (640)');
+  return { name: 'Bird tracker', about: 'Finds small things moving against the sky and rings each one, gold once sure, with a line to where it is going. Point the camera at open sky.', buttons: [
+    { id: 'sky:on', label: 'Follow', selected: sky.on }, { id: 'sky:off', label: 'Stop', selected: !sky.on }, { id: 'sky:res', label: 'Picture: ' + w, wide: true }] }; }
+function chooseSky(id) {
+  if (id === 'sky:on') sky.on = true; else if (id === 'sky:off') sky.on = false; else if (id === 'sky:res') sky.res = RES[(RES.indexOf(sky.res) + 1) % RES.length];
+  self.postMessage({ skyCtl: { on: sky.on, res: sky.res } }); if (!sky.on) skyMarks.set([], 0);
+  const app = birdApp(); if (!wins.update(app)) wins.open(app, predicted, false, true);
+}
 function settingsApp() { return { name: 'Settings', about: 'How the tiles look: VR Portal' + String.fromCharCode(8217) + 's styles, shared with it.', buttons: VREP.styleNames.map((n) => ({ id: 'style:' + n, label: VREP.styles[n].label, selected: n === VREP.styleName })) }; }
 
 async function prime() {
   const t0 = performance.now(); await setupTiles(); await startWindows();
   try { const c = new OffscreenCanvas(64, 36), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 36); setPicture(new VideoFrame(c, { timestamp: 0 })); camFrames = 0; } catch (e) {}
   handPts.visible = true; cam.quaternion.copy(predicted); cam.updateMatrixWorld();
+  skyMarks.set([{ dir: [0, 0, -1], ahead: [0.1, 0, -1], sure: 1, size: 0.02 }], abs()); skyMarks.update(abs()); /* (the marks drawn once too) */
   try { await surr.loadInk(VREP); } catch (e) { surr.state.inkErr = (e && e.message) || String(e); } /* (the Notebook's picture of ink) */
   const was = surr.state.wanted, wasV = surr.state.value, wasDark = surr.state.dark; surr.dark(false);
   for (const n of surr.names) { surr.choose(n); surr.set(0.75); renderFrame(true); renderFrame(false); } /* (each scene once, half over the room, so choosing one later needs no new program) */
@@ -217,7 +231,7 @@ async function prime() {
   if (waterApi) { waterApi.meshes.forEach((m) => { m.visible = true; }); waterApi.flood.visible = true; } /* (the Water style's water and burst drawn once too) */
   renderFrame(!lens.on); renderFrame(lens.on); /* (the other way first: the one in use is left on the screen) */
   if (waterApi) { const on = VREP.styleName === 'water'; waterApi.meshes.forEach((m) => { m.visible = on; }); waterApi.state.on = on; waterApi.flood.visible = false; }
-  handPts.visible = false; if (wins && wins.state.warm) wins.close();
+  handPts.visible = false; skyMarks.set([], 0); skyMarks.update(abs()); if (wins && wins.state.warm) wins.close();
   try { bench = going ? null : await gpuBench(); } catch (e) { bench = null; } /* (not once Start has come: it would hold up the view) */
   self.postMessage({ primed: true, ms: performance.now() - t0, bench });
 }
@@ -239,12 +253,12 @@ function draw(now) {
   raf(draw); surr.tick(performance.now()); if (tilesApi) tilesApi.step();
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
-  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed);
+  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs());
   tiles.children.forEach((m, i) => { const s = i === aimed && performance.now() - pickAt < 300 && pickName === m.userData.name ? 1.18 : 1; m.scale.setScalar(s); });
   const t0 = performance.now(); renderFrame(lens.on);
   draws.push(performance.now() - t0); frames++;
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, tiles: tilesApi ? { water: waterApi ? { on: waterApi.state.on, bursts: waterApi.state.bursts } : null, style: VREP.style.label, drawn: tilesApi.state.drawn, ms: Math.round(tilesApi.state.ms), worst: Math.round(tilesApi.state.worst || 0), outlineMs: Math.round(tilesApi.state.outlineMs || 0), face: VREP.type.loaded ? 'Inter' : 'the phone' + String.fromCharCode(8217) + 's own' } : vrErr ? { error: vrErr } : null, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, tiles: tilesApi ? { water: waterApi ? { on: waterApi.state.on, bursts: waterApi.state.bursts } : null, style: VREP.style.label, drawn: tilesApi.state.drawn, ms: Math.round(tilesApi.state.ms), worst: Math.round(tilesApi.state.worst || 0), outlineMs: Math.round(tilesApi.state.outlineMs || 0), face: VREP.type.loaded ? 'Inter' : 'the phone' + String.fromCharCode(8217) + 's own' } : vrErr ? { error: vrErr } : null, skyMarks: skyMarks ? { seen: skyMarks.state.seen, first: skyMarks.state.first || null } : null, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
@@ -265,5 +279,7 @@ self.onmessage = async (e) => {
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
   if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); if (m.test.choose) choose(m.test.choose);
     if (m.test.tile != null && tilesApi) { if (m.test.style) { VREP.setStyle(m.test.style); tilesApi.draw(m.test.tile); } tilesApi.group.children[m.test.tile].material.map.image.convertToBlob().then((b) => b.arrayBuffer()).then((buf) => self.postMessage({ testTile: buf }, [buf])); } } /* (for the checks) */
+  if (m.skyPort) { if (m.skyRes != null) sky.res = m.skyRes; m.skyPort.onmessage = (ev) => { const s = ev.data; skyMarks.set(s.sky, s.t); }; } /* (the sky tracker talks to this thread directly) */
+  if (m.skyStatus) { sky.width = m.skyStatus.width; sky.looks = m.skyStatus.looks; if (wins && wins.state.app === 'Bird tracker') wins.update(birdApp()); }
   if (m.handPort) m.handPort.onmessage = (ev) => { const h = ev.data; hand = h.hand; pinch = !!h.pinch; handMsgs++; }; /* (the hand thread talks to this one directly) */
 };

@@ -55,3 +55,11 @@ Decided along the way:
   water and its burst: 28-water.js's two shaders rewritten in TSL (src/water.js), one material for all vials with each
   tile's values read per tile; the same shapes and motion as VR Portal's, a little brighter (see-through colours mix
   in linear light here). Left for later: windows in each style's colours (they keep Glass's).
+- Step 6, first tool (0.7.0): the Bird tracker. BirdTrack 0.7.0 (src/vendor/birdtrack.js, unchanged from the
+  Bird-Tracking repository, commit 1712274) in a thread of its own (src/sky-worker.js), its graphics-chip step as in
+  its own workerMain; pictures as video frames, one at a time, only while following; the head's turn in the picture's
+  own axes (without the page's quarter turn, which the picture does not have); targets straight to the drawing thread,
+  ringed where they are (src/skymarks.js), carried along their paths between looks. Started on the start page like
+  the hand finder. VR Portal's saved settings: vrSkyRes, vrSkyCal-landscape and -portrait. Checked with a made-up sky
+  (?skytest=1): a thing crossing at 10 degrees a second followed in 99% of looks, each ring within 0.2 degrees of it.
+  Not yet: the close-up window, the recogniser (birds, animals), the zoom. Next tools: Webcam, 3D viewer.

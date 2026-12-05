@@ -5,7 +5,7 @@
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -30,9 +30,10 @@ const turnOf = (e) => { let s = screenAngle(); let q = fromEuler((e.beta || 0) *
   q = mul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);
   if (TOUCH && innerHeight > innerWidth) { const ry = 2 * (q[0] * q[1] + q[3] * q[2]), nr = ry > 0.6 ? 90 : ry < -0.6 ? -90 : Math.abs(ry) < 0.3 ? 0 : rot;
     if (nr !== rot) { rot = nr; yaw0 = null; if (worker) worker.postMessage({ size: fit() }); } s = rot * D; }
+  const qp = rot ? q : null; /* (the picture's own axes: with the page upright and the phone on its side, the picture comes upright to the page) */
   q = mul(q, [0, 0, Math.sin(-s / 2), Math.cos(-s / 2)]);
   if (yaw0 === null) { const f = [2 * (q[0] * q[2] + q[3] * q[1]), 2 * (q[1] * q[2] - q[3] * q[0]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])]; yaw0 = Math.atan2(f[0], f[2]); }
-  return mul([0, Math.sin(-yaw0 / 2), 0, Math.cos(-yaw0 / 2)], q); };
+  const y0 = [0, Math.sin(-yaw0 / 2), 0, Math.cos(-yaw0 / 2)]; qPic = qp ? mul(y0, qp) : null; return mul(y0, q); };
 
 let handW = null, handBusy = false, handStats = { seconds: 0, looks: 0, found: 0, ms: [], pinches: 0, delegate: 'not started', rust: false, ready: false, warmMs: 0 };
 // The hand finder starts with the page, not with Start. Its first look builds its graphics-chip programs: about three
@@ -47,7 +48,7 @@ let handW = null, handBusy = false, handStats = { seconds: 0, looks: 0, found: 0
 const got = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const saved = () => ({ value: +got('vrHomeSurround', 0) || 0, dark: !!got('vrHomeDark', false), scene: String(got('vrHomeBackdrop', 'sky')) });
 let drawReady = false, drawPrimeMs = 0, running = false, gpuBench = null;
-function readyNote() { $('handNote').textContent = drawReady && handStats.ready ? (handStats.delegate.startsWith('not running') ? 'Ready (the hand finder could not start; the rest works without it).' : 'Ready.') : 'Getting ready...'; }
+function readyNote() { $('handNote').textContent = drawReady && handStats.ready && skyStats.ready ? (handStats.delegate.startsWith('not running') ? 'Ready (the hand finder could not start; the rest works without it).' : 'Ready.') : 'Getting ready...'; }
 function drawStart() {
   if (!('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return;
   let cv = $('view'); if (cv.dataset.used) { const n = document.createElement('canvas'); n.id = 'view'; cv.replaceWith(n); cv = n; } cv.dataset.used = '1';
@@ -58,10 +59,45 @@ function drawStart() {
     if (m.ready) { stats.backend = m.backend; }
     if (m.testTile) window.__testTile = m.testTile; /* (for the checks: a tile's picture as the drawing thread drew it) */
     if (m.save) for (const k in m.save) { try { localStorage.setItem(k, JSON.stringify(m.save[k])); } catch (e) {} }
+    if (m.skyCtl) skyCtl(m.skyCtl);
     if (m.primed) { drawReady = true; drawPrimeMs = m.ms; gpuBench = m.bench; readyNote(); }
-    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
+    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
   const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, surround: saved(), style: String(got('vrStyle', 'glass')), webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
+}
+
+// (step 6) The sky tracker: BirdTrack in a background thread of its own (sky-worker.js), started with the page like the
+// hand finder, so its first use of the graphics chip is over before Start. It is given pictures only while it follows
+// (chosen in the Bird tracker window, which the drawing thread holds), one at a time, with the head's turn in the
+// picture's own axes; what it follows goes straight to the drawing thread. What it learns of the lens is VR Portal's
+// own saved setting (vrSkyCal-landscape, vrSkyCal-portrait), and so is the picture width (vrSkyRes).
+let skyW = null, skyBusy = false, skyOn = false, qPic = null, skyStats = { ready: false, gpu: 'not started', version: '', looks: 0, found: 0, ms: [], width: 0, across: 0, learnt: false, on: 0 };
+function skyStart() {
+  skyW = new Worker(new URL('./sky-worker.js', import.meta.url)); skyBusy = false;
+  skyW.onmessage = (e) => { const m = e.data;
+    if (m.ready) { skyStats.ready = true; skyStats.gpu = m.gpu; skyStats.version = m.version; readyNote(); }
+    if (m.done) { skyBusy = false; skyStats.looks = m.looks; skyStats.found = m.found; skyStats.ms.push(m.ms); if (skyStats.ms.length > 300) skyStats.ms.shift(); skyStats.gpu = m.gpu; skyStats.width = m.width; skyStats.across = m.across; skyStats.learnt = m.learnt;
+      if (m.cal) try { localStorage.setItem('vrSkyCal-' + m.cal.shape, JSON.stringify(m.cal.cal)); } catch (e) {}
+      if (worker) worker.postMessage({ skyStatus: { width: m.width, looks: m.looks } }); } };
+  skyW.postMessage({ warm: true });
+}
+function skyCtl(c) {
+  skyOn = !!c.on; try { localStorage.setItem('vrSkyRes', JSON.stringify(c.res || 0)); } catch (e) {}
+  if (!skyW) return;
+  if (skyOn) { skyStats.on++; skyW.postMessage({ opts: { res: c.res || 0, across: 68, saved: { 'vrSkyCal-landscape': got('vrSkyCal-landscape', null), 'vrSkyCal-portrait': got('vrSkyCal-portrait', null) } } }); }
+  else { skyW.postMessage({ stop: true }); skyBusy = false; }
+}
+// (for the checks, ?skytest=1) made-up pictures of a plain sky with one small dark thing crossing it, 10 degrees a
+// second, in place of the camera's, for the sky tracker only
+let skyTestT0 = 0, skyTestCv = null;
+function skyTestFrame() {
+  if (!skyTestCv) { skyTestCv = new OffscreenCanvas(1280, 720); skyTestT0 = performance.now(); }
+  const g = skyTestCv.getContext('2d'), sg = g.createLinearGradient(0, 0, 0, 720); sg.addColorStop(0, '#6f9fd6'); sg.addColorStop(1, '#bcd4ee'); g.fillStyle = sg; g.fillRect(0, 0, 1280, 720);
+  const t = (performance.now() - skyTestT0) / 1000, k = 2 * Math.tan((68 * D) / 2), ang = (-12 + 10 * (t % 4)) * D; /* (from 12 degrees left to 28 right, again every 4 s) */
+  const x = 640 + (Math.tan(ang) / k) * 1280, y = 260; g.fillStyle = '#20242c'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
+  skyTestCv.truth = { yawDeg: -ang / D, t: abs() }; /* (left of the middle is positive yaw: the direction it is in) */
+  (skyTestCv.past = skyTestCv.past || []).push(skyTestCv.truth); if (skyTestCv.past.length > 600) skyTestCv.past.shift();
+  return new VideoFrame(skyTestCv, { timestamp: Math.round(t * 1e6) });
 }
 function handStart() { handStats.ready = false; handBusy = false; readyNote();
   handW = new Worker(new URL('./hand-worker.js', import.meta.url));
@@ -87,22 +123,25 @@ async function start(auto) {
   // (step 2) the hand thread, and a channel of their own between it and the drawing thread
   if (!handW) handStart(); handStats.readyAtStart = handStats.ready; const ch = new MessageChannel(); /* (the hand thread, and a channel of their own between it and the drawing thread) */
   handW.postMessage({ port: ch.port1 }, [ch.port1]); worker.postMessage({ handPort: ch.port2 }, [ch.port2]);
+  if (!skyW) skyStart(); const ch2 = new MessageChannel(); skyW.postMessage({ port: ch2.port1 }, [ch2.port1]); worker.postMessage({ skyPort: ch2.port2, skyRes: +got('vrSkyRes', 0) || 0 }, [ch2.port2]); /* (the sky tracker's own channel to the drawing thread) */
   addEventListener('resize', () => worker && worker.postMessage({ size: fit() }));
   if (auto) { const t0 = abs(); setInterval(() => { const t = (abs() - t0) / 1000; if (fixedLook) { const [y, p] = fixedLook; send(mul([0, Math.sin(y * D / 2), 0, Math.cos(y * D / 2)], [Math.sin(p * D / 2), 0, 0, Math.cos(p * D / 2)])); return; } send(mul([0, Math.sin(14 * D * Math.sin(t * 0.7) / 2), 0, Math.cos(14 * D * Math.sin(t * 0.7) / 2)], [Math.sin(4 * D * Math.sin(t * 0.5) / 2), 0, 0, Math.cos(4 * D * Math.sin(t * 0.5) / 2)])); }, 16); }
   else addEventListener('deviceorientation', (e) => { if (e.alpha == null) return; sensor = true; send(turnOf(e)); });
   // each camera picture, as it comes, handed to the drawing thread as a video frame (or a picture, where there are none)
   const canFrame = typeof VideoFrame !== 'undefined';
   const onFrame = () => { if (!running || !worker) return;
-    try { if (canFrame) { const f = new VideoFrame(video); if (handW && !handBusy) { const g = f.clone(); handBusy = true; handW.postMessage({ frame: g }, [g]); } worker.postMessage({ frame: f }, [f]); sent++; } else createImageBitmap(video).then((b) => { worker.postMessage({ frame: b }, [b]); sent++; }); } catch (e) {}
+    try { if (canFrame) { const f = new VideoFrame(video); if (handW && !handBusy) { const g = f.clone(); handBusy = true; handW.postMessage({ frame: g }, [g]); }
+      if (skyOn && skyW && !skyBusy) { const g2 = SKYTEST ? skyTestFrame() : f.clone(); skyBusy = true; skyW.postMessage({ frame: g2, t: abs() }, [g2]); } worker.postMessage({ frame: f }, [f]); sent++; } else createImageBitmap(video).then((b) => { worker.postMessage({ frame: b }, [b]); sent++; }); } catch (e) {}
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame); else setTimeout(onFrame, 33); };
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame); else onFrame();
   started = performance.now(); $('panel').hidden = true; $('bar').hidden = false;
   const pageTick = (t) => { if (!running) return; if (page.last) page.gaps.push(t - page.last); page.last = t; requestAnimationFrame(pageTick); }; requestAnimationFrame(pageTick);
 }
-function send(q) { if (running && worker) worker.postMessage({ head: q, t: abs() }); }
+const SKYTEST = new URLSearchParams(location.search).get('skytest') === '1';
+function send(q) { if (!running || !worker) return; const t = abs(); worker.postMessage({ head: q, t }); if (skyOn && skyW) skyW.postMessage({ head: qPic || q, t }); }
 let fixedLook = null; // (for the checks: hold the head still at [yaw, pitch] degrees, left and up positive)
 let camSize = '-'; // (read while the camera is on: after Stop it is 0 by 0)
-function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { handW.terminate(); handW = null; setTimeout(handStart, 0); } running = false; if (worker) { worker.terminate(); worker = null; setTimeout(drawStart, 0); } if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
+function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { handW.terminate(); handW = null; setTimeout(handStart, 0); } running = false; if (skyOn) skyCtl({ on: false, res: +got('vrSkyRes', 0) || 0 }); if (worker) { worker.terminate(); worker = null; setTimeout(drawStart, 0); } if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
 function report() {
   const secs = Math.max(1, stats.seconds), d = stats.drawMs.slice().sort((a, b) => a - b), pg = page.gaps.slice().sort((a, b) => a - b), r = stats.rates.slice().sort((a, b) => a - b);
   return ['VR Portal (WebGPU) report, version ' + VERSION + ', ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
@@ -113,6 +152,7 @@ function report() {
     'Windows: ' + (stats.windows ? stats.windows.opened + ' opened, ' + stats.windows.closed + ' closed by Close' + (stats.windows.open ? ', ' + stats.windows.open + ' open at Stop' : '') + (stats.windows.size ? '; words ' + stats.windows.size.bodyDeg + ' degrees tall (titles ' + stats.windows.size.titleDeg + '), Close ' + stats.windows.size.closeAcrossDeg + ' degrees across' : '') : 'none opened') + '; letters: ' + (stats.font ? (stats.font.error ? 'could not be made (' + stats.font.error + ')' : stats.font.face + ', ' + (stats.font.sdf ? 'sharp at any size (a distance field made by the Rust part in ' + stats.font.sdfMs + ' ms)' : 'from a plain picture (the Rust part was not in)') + ', ready in ' + stats.font.ms + ' ms') : 'not made'),
     'Tiles: ' + (stats.tiles ? (stats.tiles.error ? 'VR Portal' + String.fromCharCode(8217) + 's drawing code could not be loaded (' + stats.tiles.error + ')' : 'style ' + stats.tiles.style + ', drawn by VR Portal' + String.fromCharCode(8217) + 's own code, ' + stats.tiles.drawn + ' pictures in ' + stats.tiles.ms + ' ms all told, letters ' + stats.tiles.face + (stats.tiles.water && stats.tiles.water.on ? '; the water moving in its vials' + (stats.tiles.water.bursts ? ', ' + stats.tiles.water.bursts + (stats.tiles.water.bursts === 1 ? ' burst' : ' bursts') + ' on opening' : '') : '')) : '-'),
     'Surroundings: ' + (stats.surround ? (stats.surround.dark ? 'Black' : stats.surround.value === 0 ? 'my room' : stats.surround.value === 0.5 ? 'my room, dimmed' : stats.surround.value === 1 ? stats.surround.scene : 'blend ' + Math.round(stats.surround.value * 100) + '%, ' + stats.surround.scene) + (['sky', 'tide', 'heather', 'ember', 'hangar', 'notebook'].includes(stats.surround.wanted) ? '' : ' (the scene ' + stats.surround.wanted + ' from VR Portal is not here yet)') + (stats.surround.ticks ? '; Waves drawn ' + stats.surround.ticks + ' times' : '') + (stats.surround.inkErr ? '; the Notebook could not be made (' + stats.surround.inkErr + ')' : stats.surround.inkMs != null ? '; the Notebook made in ' + stats.surround.inkMs + ' ms before Start' : '') : '-'),
+    'Sky tracker: ' + (skyStats.on ? 'BirdTrack ' + skyStats.version + ' in a background thread, its heaviest step on the ' + skyStats.gpu + '; ' + skyStats.looks + ' looks of ' + (skyStats.ms.length ? Math.round(skyStats.ms.slice().sort((a, b) => a - b)[skyStats.ms.length >> 1]) : '-') + ' ms at ' + skyStats.width + ' across, something followed in ' + Math.round((100 * skyStats.found) / Math.max(1, skyStats.looks)) + '% of them; the lens ' + (skyStats.learnt ? 'learnt as ' + Math.round(skyStats.across) + ' degrees across' : 'not learnt yet (' + Math.round(skyStats.across || 68) + ' degrees assumed)') : 'not used (ready: ' + (skyStats.ready ? skyStats.gpu : 'no') + ')'),
     'Graphics chip, measured before Start: ' + (gpuBench ? 'a picture takes ' + gpuBench.on + ' ms with the lens fitting (eyes ' + gpuBench.eyePx + ', screen ' + gpuBench.screenPx + '), ' + gpuBench.off + ' ms without' : 'not measured (the graphics chip cannot say when it is done here)'),
     'Pictures (drawing thread): ' + (stats.pictures / secs).toFixed(1) + ' a second; ' + Math.round((100 * stats.late) / Math.max(1, stats.pictures)) + '% late (over 25 ms); worst gap ' + Math.round(stats.worst) + ' ms (' + Math.round(stats.startWorst || 0) + ' ms while starting' + (handStats.readyAtStart ? '' : ', with the hand finder still warming up') + '); drawing ' + (d.length ? d[d.length >> 1].toFixed(2) : '-') + ' ms a picture',
     'The page itself: ' + (pg.length ? (1000 * pg.length / pg.reduce((a, b) => a + b, 0)).toFixed(1) + ' a second, worst gap ' + Math.round(pg[pg.length - 1]) + ' ms' : '-'),
@@ -123,7 +163,7 @@ function report() {
 // A version this browser has not run before: every part is fetched anew once, then the page loads again, so no part
 // can be left over from an older version (the button alone could only mend what it already knew of).
 const firstOfVersion = (() => { if (navigator.webdriver) return false; try { if (localStorage.getItem('vrWebgpuVersion') === VERSION) return false; localStorage.setItem('vrWebgpuVersion', VERSION); return true; } catch (e) { return false; } })();
-setTimeout(() => { if (firstOfVersion) fresh(); else { handStart(); drawStart(); } }, 0); /* (once the whole page's script has run: fresh() needs PARTS, made further down) */
+setTimeout(() => { if (firstOfVersion) fresh(); else { handStart(); drawStart(); skyStart(); } }, 0); /* (once the whole page's script has run: fresh() needs PARTS, made further down) */
 $('go').onclick = () => start(new URLSearchParams(location.search).get('auto') === '1');
 $('stop').onclick = stop;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('txt').value); $('copy').textContent = 'Copied'; } catch (e) { $('txt').select(); } };
@@ -134,10 +174,10 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('t
 // Every file the page is made of. (Until 0.5.2 the letters, windows and surroundings were missing here, so a phone kept
 // its old copy of them: the Sky stayed black on the phone after it was mended, 5 Dec 2026. A check now fails if a
 // file in src/ is not listed.)
-const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'src/text.js', 'src/windows.js', 'src/surroundings.js', 'src/inkworld.js', 'src/tiles.js', 'src/water.js', 'src/vrportal-parts.js', 'src/vrportal/01-sizes.js', 'src/vrportal/06-home-card.js', 'src/vrportal/13-styles.js', 'src/vrportal/14-icons.js', 'src/vrportal/15-type.js', 'src/vrportal/26-badge.js', 'src/vrportal/27-tile.js', 'src/vrportal/28-water.js', 'src/vrportal/29-notebook.js', 'src/vrportal/30-inkworld.js', 'wasm/portal_core.wasm'];
+const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'src/text.js', 'src/windows.js', 'src/surroundings.js', 'src/inkworld.js', 'src/tiles.js', 'src/water.js', 'src/sky-worker.js', 'src/skymarks.js', 'src/vendor/birdtrack.js', 'src/vrportal-parts.js', 'src/vrportal/01-sizes.js', 'src/vrportal/06-home-card.js', 'src/vrportal/13-styles.js', 'src/vrportal/14-icons.js', 'src/vrportal/15-type.js', 'src/vrportal/26-badge.js', 'src/vrportal/27-tile.js', 'src/vrportal/28-water.js', 'src/vrportal/29-notebook.js', 'src/vrportal/30-inkworld.js', 'wasm/portal_core.wasm'];
 async function newest() { try { const m = /const VERSION = '([0-9.]+)'/.exec(await (await fetch('src/main.js?now=' + Date.now(), { cache: 'no-store' })).text()), v = m ? m[1] : '', num = (x) => x.split('.').reduce((s, p) => s * 1000 + (+p || 0), 0); return { v, newer: !!v && num(v) > num(VERSION) }; } catch (e) { return { failed: true }; } }
 async function fresh() { $('freshNote').textContent = 'Getting the newest version...'; await Promise.all(PARTS.map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); }
 $('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;
 newest().then((n) => { if (n.failed) return; $('freshNote').textContent = n.newer ? 'A newer version is ready (' + n.v + '). Press the button to get it.' : 'You have the newest (version ' + VERSION + ').'; if (n.newer) $('fresh').className = ''; });
 $('lensOn').checked = LENS.on; $('lensSize').value = LENS.size; $('lensSizeO').textContent = LENS.size + '%'; $('lensOn').onchange = lensSave; $('lensSize').oninput = lensSave;
-window.__app = { start, stop, report, stats, LENS, newest, handStats, ready: () => drawReady && handStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };
+window.__app = { start, stop, report, stats, LENS, newest, handStats, skyStats, skyTruth: (t) => { const P = (skyTestCv && skyTestCv.past) || []; let best = null; for (const x of P) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; return best; }, ready: () => drawReady && handStats.ready && skyStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };
