@@ -12,9 +12,19 @@ const fromEuler = (x, y, z) => { const c1 = Math.cos(x / 2), c2 = Math.cos(y / 2
   return [s1 * c2 * c3 + c1 * s2 * s3, c1 * s2 * c3 - s1 * c2 * s3, c1 * c2 * s3 - s1 * s2 * c3, c1 * c2 * c3 + s1 * s2 * s3]; };
 const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const screenAngle = () => ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D;
-let yaw0 = null; // (straight ahead is where you face when it starts)
-const turnOf = (e) => { const s = screenAngle(); let q = fromEuler((e.beta || 0) * D, (e.alpha || 0) * D, -(e.gamma || 0) * D);
-  q = mul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]); q = mul(q, [0, 0, Math.sin(-s / 2), Math.cos(-s / 2)]);
+let yaw0 = null; // (straight ahead is where you face when it starts, and again when the phone goes on its side into the viewer)
+// With rotation lock on, the page stays upright when the phone goes sideways into the viewer (seen on the phone, 5 Dec 2026:
+// the two eyes side by side across the upright screen). As in VR Portal's engine: the sensors show which way the phone was
+// turned (its right-hand edge points up or down), and the whole view is then drawn a quarter turn round to match.
+const TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0; let rot = 0;
+function fit() { const pw = innerWidth, ph = innerHeight, land = !TOUCH || pw > ph; if (land) rot = 0;
+  const turned = !land && rot !== 0, w = turned ? ph : pw, h = turned ? pw : ph, st = $('view').style;
+  st.width = w + 'px'; st.height = h + 'px'; st.transform = 'translate(-50%, -50%) rotate(' + rot + 'deg)'; return { w, h, rot }; }
+const turnOf = (e) => { let s = screenAngle(); let q = fromEuler((e.beta || 0) * D, (e.alpha || 0) * D, -(e.gamma || 0) * D);
+  q = mul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);
+  if (TOUCH && innerHeight > innerWidth) { const ry = 2 * (q[0] * q[1] + q[3] * q[2]), nr = ry > 0.6 ? 90 : ry < -0.6 ? -90 : Math.abs(ry) < 0.3 ? 0 : rot;
+    if (nr !== rot) { rot = nr; yaw0 = null; if (worker) worker.postMessage({ size: fit() }); } s = rot * D; }
+  q = mul(q, [0, 0, Math.sin(-s / 2), Math.cos(-s / 2)]);
   if (yaw0 === null) { const f = [2 * (q[0] * q[2] + q[3] * q[1]), 2 * (q[1] * q[2] - q[3] * q[0]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])]; yaw0 = Math.atan2(f[0], f[2]); }
   return mul([0, Math.sin(-yaw0 / 2), 0, Math.cos(-yaw0 / 2)], q); };
 
@@ -37,8 +47,8 @@ async function start(auto) {
     if (m.ready) { stats.backend = m.backend; }
     if (m.stats) { const s = m.stats; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; stats.worst = Math.max(stats.worst, stats.seconds > 2 ? s.worst : 0); stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
-  worker.postMessage({ canvas: off, w: innerWidth, h: innerHeight, dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
-  addEventListener('resize', () => worker && worker.postMessage({ size: { w: innerWidth, h: innerHeight } }));
+  const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
+  addEventListener('resize', () => worker && worker.postMessage({ size: fit() }));
   if (auto) { const t0 = abs(); setInterval(() => { const t = (abs() - t0) / 1000; send(mul([0, Math.sin(14 * D * Math.sin(t * 0.7) / 2), 0, Math.cos(14 * D * Math.sin(t * 0.7) / 2)], [Math.sin(4 * D * Math.sin(t * 0.5) / 2), 0, 0, Math.cos(4 * D * Math.sin(t * 0.5) / 2)])); }, 16); }
   else addEventListener('deviceorientation', (e) => { if (e.alpha == null) return; sensor = true; send(turnOf(e)); });
   // each camera picture, as it comes, handed to the drawing thread as a video frame (or a picture, where there are none)

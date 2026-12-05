@@ -9,8 +9,9 @@ Site: https://tbirdpower3000.github.io/VR-Portal-WebGpu/
 
 Early work in progress. VR Portal itself is unchanged and remains the version to use.
 
-The first step draws the room, the tiles and the pointer with WebGPU, in a background thread of their own. It has not
-yet been tried on a phone.
+The first step draws the room, the tiles and the pointer with WebGPU, in a background thread of their own. On the
+owner's iPhone it drew 54 pictures a second, none of them late. With rotation lock on, the page now turns the view a
+quarter turn when the phone goes on its side into the viewer, so each eye gets its own half of the screen.
 
 ## How it differs from VR Portal
 

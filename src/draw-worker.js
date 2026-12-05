@@ -7,6 +7,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.w
 
 const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
+let rot = 0; /* (a quarter turn, in degrees, when the page stays upright but the phone is on its side: the camera's picture comes upright to the page, so it is turned back) */
 let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = -1, backend = '';
 let lastFrame = null, frames = 0, camFrames = 0;
 const gaps = [], draws = []; let last = 0, sinceReport = 0;
@@ -54,7 +55,7 @@ function setPicture(frame) {
     backTex.needsUpdate = true;
   }
   const fw = frame.displayWidth || frame.width, fh = frame.displayHeight || frame.height, k = 2 * Math.tan((across * D) / 2) * 90;
-  back.scale.set(k, (k * fh) / fw, 1); camFrames++;
+  back.scale.set(k, (k * fh) / fw, 1); back.rotation.z = rot * D; /* (turned with the page's quarter turn undone: on the screen it lies as the camera took it) */ camFrames++;
 }
 
 // which tile the ring is on: the one nearest the middle of the view, within its own size
@@ -83,7 +84,7 @@ function draw(now) {
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.canvas) {
-    W = m.w; H = m.h; dpr = m.dpr; across = m.across || across;
+    W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false });
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
@@ -91,7 +92,7 @@ self.onmessage = async (e) => {
       build(m.names); self.postMessage({ ready: true, backend }); raf(draw);
     } catch (err) { self.postMessage({ error: 'Drawing could not start: ' + ((err && err.message) || err) }); }
   }
-  if (m.size && renderer) { W = m.size.w; H = m.size.h; renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
+  if (m.size && renderer) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame && back) setPicture(m.frame);
 };
