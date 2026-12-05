@@ -40,5 +40,8 @@ Decided along the way:
 - Step 5, first part (0.5.0): VR Portal's dial (room, dimmed, scene, black), its still Sky (its own painting code)
   and Waves (its shader, rewritten in TSL; side by side with VR Portal's on r128, the same to within 1 of 255 in 99%
   of pixels). Every scene is drawn once both ways before Start; the windows' shapes share materials from a pool and
-  a choice changes the window in place (a new material each time cost 27 to 40 ms). Still to come: the Hangar, the
+  a choice changes the window in place (a new material each time cost 27 to 40 ms). 0.5.1: the Sky was black (a
+  sphere flipped by a scale of -1 has its inside hidden by WebGPU; the picture is flipped instead). 0.5.2: the
+  Hangar, matched with VR Portal's from four directions; and the refresh fetches every file (tests/parts.test.cjs
+  fails if one is left out), since the phone kept an old surroundings.js. Still to come: the
   notebook worlds, and the tile styles (Glass, Paper, Neon, Colour, Plain, Studio, Water, Notebook).

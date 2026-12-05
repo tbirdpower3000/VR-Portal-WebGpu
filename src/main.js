@@ -5,7 +5,7 @@
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -118,7 +118,10 @@ function report() {
     'Hand: found by ' + handStats.delegate + ', in a background thread' + (handStats.warmMs ? ', its first look ' + Math.round(handStats.warmMs) + ' ms, made ' + (handStats.readyAtStart ? 'before Start' : 'after Start') : '') + (handStats.rust ? ', steadied and its pinch read by the Rust part' : '') + '; ' + (handStats.seconds ? (handStats.looks / handStats.seconds).toFixed(1) + ' looks a second, a hand in ' + Math.round((100 * handStats.found) / Math.max(1, handStats.looks)) + '% of them, a look ' + (handStats.ms.length ? handStats.ms.slice().sort((a, b) => a - b)[handStats.ms.length >> 1].toFixed(1) : '-') + ' ms; ' + handStats.pinches + ' pinches; ' + (stats.picks || 0) + ' tiles picked' + (stats.pickName ? ' (last: ' + stats.pickName + ')' : '') : 'no looks'),
     'Head: ' + (sensor ? 'motion sensor' : 'turned by the page (no sensor)') + (r.length ? '; turning ' + r[r.length >> 1] + ' degrees a second typical, ' + r[r.length - 1] + ' at most' : '')].join('\n');
 }
-handStart(); drawStart();
+// A version this browser has not run before: every part is fetched anew once, then the page loads again, so no part
+// can be left over from an older version (the button alone could only mend what it already knew of).
+const firstOfVersion = (() => { if (navigator.webdriver) return false; try { if (localStorage.getItem('vrWebgpuVersion') === VERSION) return false; localStorage.setItem('vrWebgpuVersion', VERSION); return true; } catch (e) { return false; } })();
+setTimeout(() => { if (firstOfVersion) fresh(); else { handStart(); drawStart(); } }, 0); /* (once the whole page's script has run: fresh() needs PARTS, made further down) */
 $('go').onclick = () => start(new URLSearchParams(location.search).get('auto') === '1');
 $('stop').onclick = stop;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('txt').value); $('copy').textContent = 'Copied'; } catch (e) { $('txt').select(); } };
@@ -126,7 +129,10 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('t
 // saved to the home screen has no reload button, so an update can sit unseen. newest() asks the site which version it
 // has now, going round the phone's copy; fresh() fetches the page and every part anew, which replaces the phone's
 // copies, and then loads the page again.
-const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'wasm/portal_core.wasm'];
+// Every file the page is made of. (Until 0.5.2 the letters, windows and surroundings were missing here, so a phone kept
+// its old copy of them: the Sky stayed black on the phone after it was mended, 5 Dec 2026. A check now fails if a
+// file in src/ is not listed.)
+const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'src/text.js', 'src/windows.js', 'src/surroundings.js', 'wasm/portal_core.wasm'];
 async function newest() { try { const m = /const VERSION = '([0-9.]+)'/.exec(await (await fetch('src/main.js?now=' + Date.now(), { cache: 'no-store' })).text()), v = m ? m[1] : '', num = (x) => x.split('.').reduce((s, p) => s * 1000 + (+p || 0), 0); return { v, newer: !!v && num(v) > num(VERSION) }; } catch (e) { return { failed: true }; } }
 async function fresh() { $('freshNote').textContent = 'Getting the newest version...'; await Promise.all(PARTS.map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); }
 $('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;

@@ -26,12 +26,15 @@ letters in VR Portal's typeface, so they stay sharp at any size and distance; th
 graphics chip the same way.
 
 The fifth step brings VR Portal's surroundings across. The Surroundings tile chooses your room, your room dimmed, a
-scene in its place, or black. The scenes so far are VR Portal's still Sky and its moving Waves in three palettes
-(Tide, Heather, Ember), rewritten in three.js's shading language; drawn side by side with VR Portal's own, Waves
-matches it to within one step of colour. The choices are shared with VR Portal.
+scene in its place, or black. The scenes so far are VR Portal's still Sky, its moving Waves in three palettes
+(Tide, Heather, Ember) and its Hangar, a workshop hall; Waves and the Hangar are rewritten in three.js's shading
+language. Drawn side by side with VR Portal's own, each matches it to within one step of colour. The choices are
+shared with VR Portal.
 
 ## Versions
 
+- 0.5.2: VR Portal's Hangar scene. "Get the newest version" now refreshes every file of the page (it missed the
+  newer ones, so the mended Sky could stay black on a phone), and a new version fetches every file afresh once by itself.
 - 0.5.1: the Sky scene shows again (it was all black): drawn side by side with VR Portal's Sky, it now matches.
 - 0.5.0: the Surroundings window: your room, dimmed, a scene or black, shared with VR Portal; VR Portal's Sky and
   Waves (Tide, Heather, Ember), Waves rewritten for WebGPU. Windows can hold several choices.
