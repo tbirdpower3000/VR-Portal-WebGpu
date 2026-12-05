@@ -58,6 +58,72 @@ function setPicture(frame) {
   back.scale.set(k, (k * fh) / fw, 1); back.rotation.z = rot * D; /* (turned with the page's quarter turn undone: on the screen it lies as the camera took it) */ camFrames++;
 }
 
+// ---------- fitting each eye's picture to the viewer's lenses ----------
+// The same fitting as VR Portal's engine (VRE.lens), for the Google Cardboard of 2015 with the figures from Google's own
+// viewer profile: lenses 63.9 mm apart, 39.3 mm from the screen, their centres 35 mm above the edge the phone rests on,
+// and a pincushion stretch of 1 + k1 r^2 + k2 r^4. Each eye is drawn flat into a picture of its own, with its middle
+// on the lens's axis and at the size that makes angles true; that picture is then put on the screen through the
+// opposite of the lens's stretch (here, on the graphics chip, in WebGPU's own shading language through three.js's TSL),
+// so the lens undoes it. Drawn out to 45 degrees from the lens's axis, fading to black from 41.
+const VIEWER = { lensSep: 63.9, toScreen: 39.3, baseline: 35, k1: 0.33582564, k2: 0.55348791, maxDeg: 45 };
+const PT_PER_MM = 460 / 3 / 25.4, BEZEL_MM = 2.8, EYE_CAP = 2200; /* (an iPhone's screen: 460 pixels to the inch, three to the point; the most pixels across an eye's picture, as VR Portal's home) */
+const lens = { on: true, size: 100, key: '', eyes: [], fov: null };
+const lensStretch = (r) => r * (1 + VIEWER.k1 * r * r + VIEWER.k2 * r * r * r * r);
+let lensScene = null, lensCam = null;
+function lensBuild() {
+  const { Fn, uniform, uv, vec2, vec3, vec4, float, texture, smoothstep, length, dot, select, positionGeometry } = THREE.TSL;
+  const flip = true; /* (a picture drawn by three.js is read top row first, with WebGPU and with WebGL alike: checked in both) */
+  lensScene = new THREE.Scene(); lensCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  lens.eyes = [-1, 1].map((side) => {
+    const rt = new THREE.RenderTarget(64, 64, { depthBuffer: true }); rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter;
+    const U = { size: uniform(new THREE.Vector2(1, 1)), c: uniform(new THREE.Vector2(0.5, 0.5)), f: uniform(new THREE.Vector4(1, 1, 1, 1)), k: uniform(new THREE.Vector2(VIEWER.k1, VIEWER.k2)), rmax: uniform(1) };
+    const map = texture(rt.texture), m = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
+    m.vertexNode = vec4(positionGeometry.xy, 0, 1); /* (a quad over this eye's half of the screen, with no camera) */
+    m.colorNode = Fn(() => {
+      const su = vec2(uv().x.mul(0.5).add(side < 0 ? 0 : 0.5), uv().y);              // this spot, across the whole screen (0 to 1, from the bottom left)
+      const p = su.sub(U.c).mul(U.size), r2 = dot(p, p);                              // from the lens centre, in screen-to-lens distances
+      const v = p.mul(float(1).add(r2.mul(U.k.x)).add(r2.mul(r2).mul(U.k.y)));       // where the lens makes it appear: the direction to show here
+      const t = vec2(v.x.add(U.f.x).div(U.f.x.add(U.f.y)), v.y.add(U.f.z).div(U.f.z.add(U.f.w)));
+      const shade = float(1).sub(smoothstep(U.rmax.mul(0.87), U.rmax, length(v)));
+      const inside = t.x.greaterThanEqual(0).and(t.x.lessThanEqual(1)).and(t.y.greaterThanEqual(0)).and(t.y.lessThanEqual(1));
+      const tt = flip ? vec2(t.x, float(1).sub(t.y)) : t; 
+      return vec4(select(inside, map.sample(tt).rgb.mul(shade), vec3(0)), 1);
+    })();
+    const g = new THREE.PlaneGeometry(1, 2); g.translate(side * 0.5, 0, 0);
+    const q = new THREE.Mesh(g, m); q.frustumCulled = false; lensScene.add(q);
+    const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = false;
+    return { side, rt, U, map, cam };
+  });
+}
+// for this screen: how far each eye can see each way and where the lens centres fall; made again when the screen, the
+// picture size or the sharpness changes
+function lensFit(w, h) {
+  const pr = renderer.getPixelRatio(), key = [w, h, pr, lens.size].join(); if (key === lens.key) return; lens.key = key;
+  const mm = PT_PER_MM * (lens.size / 100), wmm = w / mm, hmm = h / mm, d = VIEWER.toScreen, cap = Math.tan(VIEWER.maxDeg * D);
+  const see = (dist) => Math.min(cap, lensStretch(Math.max(0, dist) / d));
+  const below = Math.min(hmm * 0.7, Math.max(hmm * 0.3, VIEWER.baseline - BEZEL_MM));
+  const outer = see((wmm - VIEWER.lensSep) / 2), inner = see(VIEWER.lensSep / 2), down = see(below), up = see(hmm - below);
+  lens.fov = { outer: Math.atan(outer) / D, inner: Math.atan(inner) / D, up: Math.atan(up) / D, down: Math.atan(down) / D };
+  const perTan = d * mm * pr, k = Math.min(1, EYE_CAP / ((outer + inner) * perTan), EYE_CAP / ((up + down) * perTan));
+  const ew = Math.max(64, Math.round((outer + inner) * perTan * k)), eh = Math.max(64, Math.round((up + down) * perTan * k)); lens.ew = ew; lens.eh = eh;
+  const n = cam.near, f = cam.far;
+  lens.eyes.forEach((e) => { const lft = e.side < 0 ? outer : inner, rgt = e.side < 0 ? inner : outer;
+    e.U.size.value.set(wmm / d, hmm / d); e.U.rmax.value = cap;
+    e.U.c.value.set(0.5 + (e.side * VIEWER.lensSep) / 2 / wmm, below / hmm); e.U.f.value.set(lft, rgt, down, up);
+    e.cam.coordinateSystem = renderer.coordinateSystem; /* (WebGPU's depth runs 0 to 1, WebGL's -1 to 1: made for the one in use) */
+    e.cam.projectionMatrix.makePerspective(-lft * n, rgt * n, up * n, -down * n, n, f, renderer.coordinateSystem);
+    e.cam.projectionMatrixInverse.copy(e.cam.projectionMatrix).invert();
+    e.rt.setSize(ew, eh); });
+}
+const eyeM = new THREE.Matrix4();
+function lensRender() {
+  lensFit(W, H); const half = stereo.eyeSep / 2;
+  lens.eyes.forEach((e) => {
+    e.cam.matrix.copy(cam.matrixWorld).multiply(eyeM.makeTranslation(e.side * half, 0, 0)); e.cam.matrixWorld.copy(e.cam.matrix); e.cam.matrixWorldInverse.copy(e.cam.matrixWorld).invert();
+    renderer.setRenderTarget(e.rt); renderer.clear(); renderer.render(scene, e.cam); });
+  renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.render(lensScene, lensCam);
+}
+
 // which tile the ring is on: the one nearest the middle of the view, within its own size
 const fwd = new THREE.Vector3(), to = new THREE.Vector3();
 function aim() {
@@ -73,12 +139,13 @@ function draw(now) {
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
   cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim();
   const t0 = performance.now(); stereo.update(cam);
+  if (lens.on) lensRender(); else {
   renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
   renderer.setScissor(0, 0, W / 2, H); renderer.setViewport(0, 0, W / 2, H); renderer.render(scene, stereo.cameraL);
-  renderer.setScissor(W / 2, 0, W / 2, H); renderer.setViewport(W / 2, 0, W / 2, H); renderer.render(scene, stereo.cameraR);
+  renderer.setScissor(W / 2, 0, W / 2, H); renderer.setViewport(W / 2, 0, W / 2, H); renderer.render(scene, stereo.cameraR); }
   draws.push(performance.now() - t0); frames++;
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, turnRate: core ? +core.head_rate().toFixed(1) : null } }); camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null } }); camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
@@ -86,13 +153,14 @@ self.onmessage = async (e) => {
   if (m.canvas) {
     W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
-      renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false });
+      renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
       backend = renderer.backend && renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL (WebGPU not available here)';
-      build(m.names); self.postMessage({ ready: true, backend }); raf(draw);
+      if (m.lens) Object.assign(lens, m.lens); build(m.names); lensBuild(); self.postMessage({ ready: true, backend }); raf(draw);
     } catch (err) { self.postMessage({ error: 'Drawing could not start: ' + ((err && err.message) || err) }); }
   }
   if (m.size && renderer) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame && back) setPicture(m.frame);
+  if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
 };

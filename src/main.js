@@ -5,6 +5,12 @@
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
+const VERSION = '0.2.0';
+
+// the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
+const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
+function lensSave() { LENS.on = $('lensOn').checked; LENS.size = +$('lensSize').value; $('lensSizeO').textContent = LENS.size + '%';
+  try { localStorage.setItem('vrLens', JSON.stringify({ on: LENS.on, size: LENS.size })); } catch (e) {} if (worker) worker.postMessage({ lens: { on: LENS.on, size: LENS.size } }); }
 
 // the phone's turn, for a phone held in a viewer with its screen to the eyes and its camera looking out (as three.js's
 // device-orientation sum: Euler YXZ of beta, alpha, -gamma, a quarter turn about x, then the screen's own turn)
@@ -45,9 +51,9 @@ async function start(auto) {
   worker.onmessage = (e) => { const m = e.data;
     if (m.error) { $('msg').textContent = m.error; stop(); }
     if (m.ready) { stats.backend = m.backend; }
-    if (m.stats) { const s = m.stats; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; stats.worst = Math.max(stats.worst, stats.seconds > 2 ? s.worst : 0); stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
+    if (m.stats) { const s = m.stats; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; stats.worst = Math.max(stats.worst, stats.seconds > 2 ? s.worst : 0); stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
-  const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
+  const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
   addEventListener('resize', () => worker && worker.postMessage({ size: fit() }));
   if (auto) { const t0 = abs(); setInterval(() => { const t = (abs() - t0) / 1000; send(mul([0, Math.sin(14 * D * Math.sin(t * 0.7) / 2), 0, Math.cos(14 * D * Math.sin(t * 0.7) / 2)], [Math.sin(4 * D * Math.sin(t * 0.5) / 2), 0, 0, Math.cos(4 * D * Math.sin(t * 0.5) / 2)])); }, 16); }
   else addEventListener('deviceorientation', (e) => { if (e.alpha == null) return; sensor = true; send(turnOf(e)); });
@@ -65,10 +71,11 @@ let camSize = '-'; // (read while the camera is on: after Stop it is 0 by 0)
 function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (worker) { worker.terminate(); worker = null; } if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
 function report() {
   const secs = Math.max(1, stats.seconds), d = stats.drawMs.slice().sort((a, b) => a - b), pg = page.gaps.slice().sort((a, b) => a - b), r = stats.rates.slice().sort((a, b) => a - b);
-  return ['VR Portal (WebGPU) report, step 1, ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+  return ['VR Portal (WebGPU) report, version ' + VERSION + ', ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
     'Browser: ' + (() => { const u = navigator.userAgent, v = /Version\/([\d.]+)/.exec(u); return (/iPhone|iPad/.test(u) ? 'iPhone or iPad' : /Android/.test(u) ? 'Android' : 'desktop') + (v ? ', Safari ' + v[1] : /Chrome\/([\d.]+)/.test(u) ? ', Chrome ' + u.match(/Chrome\/([\d.]+)/)[1] : ''); })(),
     'Drawn with: ' + stats.backend + ', in a background thread; head prediction ' + (stats.rust ? 'by the Rust part' : 'not loaded (the sensor as it is)'),
     'Screen ' + innerWidth + 'x' + innerHeight + ' points, ' + Math.min(devicePixelRatio || 1, 2.5) + ' pixels a point, both eyes; ' + secs + ' s',
+    'Lens: ' + (stats.lens && stats.lens.fov ? 'fitted to the 2015 Cardboard, picture size ' + stats.lens.size + '%; each eye drawn ' + stats.lens.ew + 'x' + stats.lens.eh + ' pixels, seeing ' + Math.round(stats.lens.fov.outer + stats.lens.fov.inner) + ' degrees across and ' + Math.round(stats.lens.fov.up + stats.lens.fov.down) + ' up and down' : 'not fitted (switched off)'),
     'Pictures (drawing thread): ' + (stats.pictures / secs).toFixed(1) + ' a second; ' + Math.round((100 * stats.late) / Math.max(1, stats.pictures)) + '% late (over 25 ms); worst gap ' + Math.round(stats.worst) + ' ms; drawing ' + (d.length ? d[d.length >> 1].toFixed(2) : '-') + ' ms a picture',
     'The page itself: ' + (pg.length ? (1000 * pg.length / pg.reduce((a, b) => a + b, 0)).toFixed(1) + ' a second, worst gap ' + Math.round(pg[pg.length - 1]) + ' ms' : '-'),
     'Camera: ' + (video && video.videoWidth ? video.videoWidth + 'x' + video.videoHeight : camSize) + ', ' + Math.round(stats.camFrames / secs) + ' pictures a second reached the drawing thread, as ' + (typeof VideoFrame !== 'undefined' ? 'video frames' : 'pictures'),
@@ -77,4 +84,14 @@ function report() {
 $('go').onclick = () => start(new URLSearchParams(location.search).get('auto') === '1');
 $('stop').onclick = stop;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('txt').value); $('copy').textContent = 'Copied'; } catch (e) { $('txt').select(); } };
-window.__app = { start, stop, report, stats };
+// Getting the newest version, as VR Portal's home does. A phone keeps its own copy of the page and its parts, and a page
+// saved to the home screen has no reload button, so an update can sit unseen. newest() asks the site which version it
+// has now, going round the phone's copy; fresh() fetches the page and every part anew, which replaces the phone's
+// copies, and then loads the page again.
+const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'wasm/portal_core.wasm'];
+async function newest() { try { const m = /const VERSION = '([0-9.]+)'/.exec(await (await fetch('src/main.js?now=' + Date.now(), { cache: 'no-store' })).text()), v = m ? m[1] : '', num = (x) => x.split('.').reduce((s, p) => s * 1000 + (+p || 0), 0); return { v, newer: !!v && num(v) > num(VERSION) }; } catch (e) { return { failed: true }; } }
+async function fresh() { $('freshNote').textContent = 'Getting the newest version...'; await Promise.all(PARTS.map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); }
+$('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;
+newest().then((n) => { if (n.failed) return; $('freshNote').textContent = n.newer ? 'A newer version is ready (' + n.v + '). Press the button to get it.' : 'You have the newest (version ' + VERSION + ').'; if (n.newer) $('fresh').className = ''; });
+$('lensOn').checked = LENS.on; $('lensSize').value = LENS.size; $('lensSizeO').textContent = LENS.size + '%'; $('lensOn').onchange = lensSave; $('lensSize').oninput = lensSave;
+window.__app = { start, stop, report, stats, LENS, newest };

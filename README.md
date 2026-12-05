@@ -12,6 +12,15 @@ Early work in progress. VR Portal itself is unchanged and remains the version to
 The first step draws the room, the tiles and the pointer with WebGPU, in a background thread of their own. On the
 owner's iPhone it drew 54 pictures a second, none of them late. With rotation lock on, the page now turns the view a
 quarter turn when the phone goes on its side into the viewer, so each eye gets its own half of the screen.
+Each eye's picture is fitted to the 2015 Cardboard's lenses with the same figures as VR Portal, and the lens
+settings are shared with it.
+
+## Versions
+
+- 0.2.0: each eye's picture fitted to the Cardboard's lenses, as in VR Portal (the setting and picture size are
+  shared with it); a "Get the newest version" button on the start page.
+- 0.1.1: with rotation lock on, the view turns a quarter turn when the phone goes sideways into the viewer.
+- 0.1.0: the room, the tiles and the pointer, drawn with WebGPU in a background thread; head prediction in Rust.
 
 ## How it differs from VR Portal
 

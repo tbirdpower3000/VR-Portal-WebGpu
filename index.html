@@ -26,12 +26,15 @@
 <canvas id="view"></canvas>
 <section id="panel">
   <h1>VR Portal (WebGPU)</h1>
-  <p>A rebuild of the VR Portal home screen. This first step draws the room through the camera, the tiles round you and the pointer, with WebGPU, in a background thread of its own; the turn of your head is predicted a moment ahead by a part written in Rust.</p>
+  <p>A rebuild of the VR Portal home screen. It draws the room through the camera, the tiles round you and the pointer, with WebGPU, in a background thread of its own; the turn of your head is predicted a moment ahead by a part written in Rust. Each eye's picture is fitted to the Cardboard's lenses, as in VR Portal.</p>
   <p>Put the phone in the viewer and look around: the tile under the ring lights up. Nothing opens yet. When you are done, take the phone out and press Stop, then Copy report.</p>
   <button id="go">Start</button>
+  <p><label><input type="checkbox" id="lensOn" checked /> Fit the picture to the Cardboard's lenses</label><br />
+  <label>Picture size <output id="lensSizeO">100%</output><br /><input type="range" id="lensSize" min="80" max="125" step="1" value="100" style="width: 100%; max-width: 22em" /></label></p>
   <p id="msg"></p>
   <div id="out" hidden><button id="copy">Copy report</button><p></p><textarea id="txt" readonly></textarea></div>
-  <p style="margin-top:18px"><a href="https://github.com/tbirdpower3000/VR-Portal-WebGpu" style="color:#ffd88a">Source and plan</a> · <a href="https://tbirdpower3000.github.io/VR-Portal/home.html" style="color:#ffd88a">VR Portal, the version to use</a></p>
+  <p><button class="quiet" id="fresh">Get the newest version</button> <span id="freshNote" style="color:#9fb0c0"></span></p>
+  <p style="margin-top:18px"><span id="ver"></span> · <a href="https://github.com/tbirdpower3000/VR-Portal-WebGpu" style="color:#ffd88a">Source and plan</a> · <a href="https://tbirdpower3000.github.io/VR-Portal/home.html" style="color:#ffd88a">VR Portal, the version to use</a></p>
 </section>
 <div id="bar" hidden><span id="live">Starting...</span><button class="quiet" id="stop">Stop</button></div>
 <script type="module" src="src/main.js"></script>
