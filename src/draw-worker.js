@@ -12,11 +12,12 @@ import { makeWater } from './water.js';
 import { makeSkyMarks } from './skymarks.js';
 import { makeWebcam } from './webcam.js';
 import { makeViewer, pooledThree } from './viewer.js';
+import { makeBlocks } from './blocks.js';
 import { loadVRPortal } from './vrportal-parts.js';
 
 const D = Math.PI / 180;
 let renderer = null, scene = null, cam = null, stereo = null, back = null, backTex = null, tiles = null, ring = null;
-let surr = null, saved = {}, NAMES = [], VREP = null, tilesApi = null, waterApi = null, vrErr = '', webcam = null, camPending = null, viewer = null, skyMarks = null, sky = { on: false, res: 0, width: 0, looks: 0 }; /* (VREP: VR Portal's own drawing code, loaded; tilesApi: the tiles drawn by it) */
+let surr = null, saved = {}, NAMES = [], VREP = null, tilesApi = null, waterApi = null, vrErr = '', webcam = null, camPending = null, viewer = null, blocks = null, skyMarks = null, sky = { on: false, res: 0, width: 0, looks: 0 }; /* (VREP: VR Portal's own drawing code, loaded; tilesApi: the tiles drawn by it) */
  /* (the surroundings, and the choices VR Portal saved) */
 let rot = 0; /* (a quarter turn, in degrees, when the page stays upright but the phone is on its side: the camera's picture comes upright to the page, so it is turned back) */
 let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = -1, backend = '';
@@ -62,9 +63,10 @@ function build(names) {
 const REST_MS = 1000, NO_HAND_MS = 3000, pickedBy = { pinch: 0, rest: 0, tap: 0 };
 let restOn = true, handSeenAt = 0, dwellOn = '', dwellT = 0, spent = '', cool = 0, fill = 0, ringFill = null;
 function pickNow(how) {
-  if (wins && wins.state.hover === 'close') { if (wins.state.app === '3D viewer' && viewer) viewer.close(); wins.close(); } /* (the model goes with its window) */
+  if (wins && wins.state.hover === 'close') { if (wins.state.app === '3D viewer' && viewer) viewer.close(); if (wins.state.app === 'Blocks' && blocks) blocks.close(); wins.close(); } /* (the model, or the table, goes with its window) */
   else if (wins && wins.state.hover && wins.state.hover !== 'window') choose(wins.state.hover);
-  else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (viewer && pickName !== '3D viewer') viewer.close(); if (wins) { wins.open(appFor(pickName), predicted); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
+  else if (blocks && blocks.state.hover) { blocks.act(); blocksWin(); } /* (the ring on the table: a block put down, or taken away) */
+  else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (viewer && pickName !== '3D viewer') viewer.close(); if (blocks && pickName !== 'Blocks') blocks.close(); if (wins) { const app = appFor(pickName); wins.open(app, pickName === 'Blocks' && blocks && blocks.on ? blocks.where() : predicted); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
   else return false;
   pickedBy[how]++; armed = ''; fromT = 0; /* (after any pick nothing stays armed: in VR Portal the tiles step aside as a window opens, which forgets it; here they stay, so it is forgotten here) */ return true; /* (counted only when something was picked) */
 }
@@ -208,7 +210,9 @@ function surroundingsApp() { const s = surr.state, v = s.value, scn = surr.label
     { id: 'room', label: 'My room', selected: !s.dark && v === 0 }, { id: 'dim', label: 'Dimmed', selected: !s.dark && v === 0.5 },
     { id: 'scene', label: 'Scene', selected: !s.dark && v === 1 }, { id: 'black', label: 'Black', selected: s.dark },
     { id: 'next', label: scn, wide: true }] }; }
+const blocksWin = () => { if (!blocks || !wins || wins.state.app !== 'Blocks') return; const app = blocks.app(); if (!wins.update(app)) wins.open(app, blocks.where(), false, true); };
 function choose(id) {
+  if (wins.state.app === 'Blocks' && blocks && id.startsWith('blk:')) { blocks.choose(id); blocksWin(); if (id === 'blk:clear') setTimeout(blocksWin, 3100); return; } /* ("Sure? Again" goes back after three seconds) */
   if (id.startsWith('opt:')) { chooseOpt(id); return; }
   if (id === 'game:play') { const a = appObj(wins.state.app); if (a && a.url) { self.postMessage({ play: { url: a.url, name: a.name } }); wins.close(); } return; } /* (the page opens it: a game's page needs a frame on the page) */
   if (wins.state.app === 'Bird tracker' && id.startsWith('sky:')) { chooseSky(id); return; }
@@ -243,14 +247,15 @@ function chooseOpt(id) { const name = wins.state.app, q = optsOf(appObj(name)).f
   const v = optNow(q), next = q.choices ? q.choices[(q.choices.findIndex((c) => c[0] === v) + 1) % q.choices.length][0] : !v;
   OPTS[q.key] = next; self.postMessage({ save: { [q.key]: next } });
   const app = gameApp(name); if (!wins.update(app)) wins.open(app, predicted, false, true); }
-function appFor(name) { if (isGame(name)) return gameApp(name); if (name === '3D viewer' && viewer) { viewer.open().then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); /* (made again where it is: its words change once the model is open) */ return viewer.app(); } if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
+function appFor(name) { if (isGame(name)) return gameApp(name); if (name === 'Blocks' && blocks) { blocks.open(); return blocks.app(); } if (name === '3D viewer' && viewer) { viewer.open().then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); /* (made again where it is: its words change once the model is open) */ return viewer.app(); } if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
   const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
   fwd.set(0, 0, -1).applyQuaternion(predicted); ray.set(origin, fwd);
   const onWin = !!(wins && wins.state.open && wins.aim(ray)); /* (the ring on an open window: no tile behind it is aimed at) */
   const onModel = !!(viewer && viewer.aim(ray, onWin)); /* (nor one behind the model) */
-  aimed = tilesApi ? tilesApi.aim(ray, onWin || onModel) : -1;
+  const onTable = !!(blocks && blocks.aim(ray, onWin || onModel)); /* (nor one behind the Blocks table) */
+  aimed = tilesApi ? tilesApi.aim(ray, onWin || onModel || onTable) : -1;
 }
 
 // both eyes, through the lens fitting or side by side
@@ -269,11 +274,12 @@ function renderFrame(fitted) {
 // typefaces are waited for (a few seconds at most), as VR Portal draws its tiles again once they arrive.
 async function setupTiles() {
   try {
-    VREP = await loadVRPortal(pooledThree(THREE), { /* (three.js with the model's materials pooled: viewer.js) */ vrStyle: saved.style || 'glass' }, (k, v) => self.postMessage({ save: { [k]: v } }));
+    VREP = await loadVRPortal(pooledThree(THREE), { /* (three.js with the model's materials pooled: viewer.js) */ vrStyle: saved.style || 'glass', vrBlocks: saved.blocks || [] }, (k, v) => self.postMessage({ save: { [k]: v } }));
     await Promise.race([VREP.type.ready, new Promise((r) => setTimeout(r, 4000))]);
     await appsReady;
     scene.remove(tiles); tilesApi = makeTiles(THREE, VREP, scene, NAMES.map(appObj)); tiles = tilesApi.group; tilesApi.warmStyles(); tilesApi.drawAll(); waterApi = makeWater(THREE, VREP, tilesApi, scene);
     viewer = makeViewer(THREE, VREP, scene, cam, (k, v) => self.postMessage({ save: { [k]: v } }), saved.model || 'headset', (obj) => renderer.compileAsync(obj, cam, scene)); /* (step 6: the 3D viewer, VR Portal's own; its models prepared in the background before they are shown) */
+    blocks = makeBlocks(THREE, VREP, viewer.room, cam); /* (step 9: Blocks, VR Portal's own, lit by the room's lights) */
   } catch (e) { vrErr = (e && e.message) || String(e); }
 }
 // an app as VR Portal lists it (its icon and colour), for its tile
@@ -301,6 +307,7 @@ async function prime() {
   for (const n of surr.names) { surr.choose(n); surr.set(0.75); renderFrame(true); renderFrame(false); } /* (each scene once, half over the room, so choosing one later needs no new program) */
   surr.choose(was); surr.dark(wasDark); surr.set(wasV);
   if (viewer) await viewer.warm(() => { renderFrame(!lens.on); renderFrame(lens.on); }); /* (the 3D viewer's materials made and drawn once) */
+  if (blocks) await blocks.warm(() => { renderFrame(!lens.on); renderFrame(lens.on); }); /* (the Blocks table and a block of each colour, drawn once) */
   if (waterApi) { waterApi.meshes.forEach((m) => { m.visible = true; }); waterApi.flood.visible = true; } /* (the Water style's water and burst drawn once too) */
   renderFrame(!lens.on); renderFrame(lens.on); /* (the other way first: the one in use is left on the screen) */
   if (waterApi) { const on = VREP.styleName === 'water'; waterApi.meshes.forEach((m) => { m.visible = on; }); waterApi.state.on = on; waterApi.flood.visible = false; }
@@ -328,18 +335,18 @@ function draw(now) {
   if (paused) { last = 0; return; } /* (a game is playing over the view: nothing is drawn or worked out) */ surr.tick(performance.now()); if (tilesApi) tilesApi.step();
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
-  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs()); webcam.tick(performance.now()); if (viewer) { viewer.pinch(pinch, predicted); viewer.update(performance.now()); } rest(performance.now());
+  cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs()); webcam.tick(performance.now()); if (viewer) { viewer.pinch(pinch, predicted); viewer.update(performance.now()); } if (blocks) { if (blocks.on && !(wins && wins.state.open && wins.state.app === 'Blocks')) blocks.close(); blocks.update(performance.now()); } /* (the table goes with its window, however that was closed, as VR Portal's onGone) */ rest(performance.now());
   tiles.children.forEach((m, i) => { const s = i === aimed && performance.now() - pickAt < 300 && pickName === m.userData.name ? 1.18 : 1; m.scale.setScalar(s); });
   const t0 = performance.now(); renderFrame(lens.on);
   draws.push(performance.now() - t0); frames++;
   if (now - sinceReport >= 1000) { sinceReport = now; const g = gaps.splice(0), d = draws.splice(0), sorted = g.slice().sort((a, b) => a - b);
-    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, picking: { rest: restOn, by: pickedBy }, viewer: viewer ? { opened: viewer.state.opened, turned: viewer.state.turned, on: viewer.v.on, model: viewer.v.on && viewer.v.model ? viewer.v.model.title : '' } : null, tiles: tilesApi ? { water: waterApi ? { on: waterApi.state.on, bursts: waterApi.state.bursts } : null, style: VREP.style.label, drawn: tilesApi.state.drawn, ms: Math.round(tilesApi.state.ms), worst: Math.round(tilesApi.state.worst || 0), outlineMs: Math.round(tilesApi.state.outlineMs || 0), face: VREP.type.loaded ? 'Inter' : 'the phone' + String.fromCharCode(8217) + 's own' } : vrErr ? { error: vrErr } : null, skyMarks: skyMarks ? { seen: skyMarks.state.seen, first: skyMarks.state.first || null } : null, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
+    self.postMessage({ stats: { pictures: g.length, late: g.filter((x) => x > 25).length, worst: sorted.length ? sorted[sorted.length - 1] : 0, drawMs: d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0, camFrames, aimed: aimed >= 0 ? tiles.children[aimed].userData.name : '', backend, rust: !!core, lens: lens.on ? { size: lens.size, ew: lens.ew, eh: lens.eh, fov: lens.fov } : null, turnRate: core ? +core.head_rate().toFixed(1) : null, picks, pickName, handMsgs, picking: { rest: restOn, by: pickedBy }, viewer: viewer ? { opened: viewer.state.opened, turned: viewer.state.turned, on: viewer.v.on, model: viewer.v.on && viewer.v.model ? viewer.v.model.title : '' } : null, blocks: blocks ? blocks.stats() : null, tiles: tilesApi ? { water: waterApi ? { on: waterApi.state.on, bursts: waterApi.state.bursts } : null, style: VREP.style.label, drawn: tilesApi.state.drawn, ms: Math.round(tilesApi.state.ms), worst: Math.round(tilesApi.state.worst || 0), outlineMs: Math.round(tilesApi.state.outlineMs || 0), face: VREP.type.loaded ? 'Inter' : 'the phone' + String.fromCharCode(8217) + 's own' } : vrErr ? { error: vrErr } : null, skyMarks: skyMarks ? { seen: skyMarks.state.seen, first: skyMarks.state.first || null } : null, surround: surr ? { value: surr.state.value, dark: surr.state.dark, scene: surr.label(), wanted: surr.state.wanted, ticks: surr.state.ticks, inkMs: surr.state.inkMs, inkErr: surr.state.inkErr } : null, windows: wins ? { hover: wins.state.hover, opened: wins.state.opened, closed: wins.state.closed, open: wins.state.open ? wins.state.app : '', size: wins.state.size || null } : null, font: font ? { face: font.face, sdf: font.sdf, ms: Math.round(font.ms), sdfMs: Math.round(font.sdfMs), sheet: font.size.join('x') } : fontErr ? { error: fontErr } : null } }); handMsgs = 0; camFrames = 0; }
 }
 
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.canvas) {
-    saved = Object.assign({}, m.surround || {}, { style: m.style, model: m.model }); OPTS = Object.assign({}, m.opts || {}); restOn = m.rest !== false; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
+    saved = Object.assign({}, m.surround || {}, { style: m.style, model: m.model, blocks: Array.isArray(m.blocks) ? m.blocks : [] }); OPTS = Object.assign({}, m.opts || {}); restOn = m.rest !== false; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;
@@ -357,7 +364,7 @@ self.onmessage = async (e) => {
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame) { if (back) setPicture(m.frame); else if (m.frame.close) m.frame.close(); } /* (a picture that came before the room was built is let go at once) */
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
-  if (m.test && wins) { if (m.test.open) wins.open(appFor(m.test.open), predicted); if (m.test.close) wins.close(); if (m.test.choose) choose(m.test.choose);
+  if (m.test && wins) { if (m.test.open) { const app = appFor(m.test.open); wins.open(app, m.test.open === 'Blocks' && blocks && blocks.on ? blocks.where() : predicted); } /* (as a pick opens it) */ if (m.test.close) wins.close(); if (m.test.choose) choose(m.test.choose);
     if (m.test.tile != null && tilesApi) { if (m.test.style) { VREP.setStyle(m.test.style); tilesApi.draw(m.test.tile); } tilesApi.group.children[m.test.tile].material.map.image.convertToBlob().then((b) => b.arrayBuffer()).then((buf) => self.postMessage({ testTile: buf }, [buf])); } } /* (for the checks) */
   if (m.skyPort) { if (m.skyRes != null) sky.res = m.skyRes; m.skyPort.onmessage = (ev) => { const s = ev.data; skyMarks.set(s.sky, s.t); }; } /* (the sky tracker talks to this thread directly) */
   if (m.camState && !webcam) camPending = m.camState; /* (Start came before the room was built: kept for then) */

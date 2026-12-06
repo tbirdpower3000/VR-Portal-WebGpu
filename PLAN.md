@@ -107,8 +107,8 @@ Decided along the way:
   Every page VR Portal's list marks as able to run inside its home is a game here: Skeet VR, Fruit Slicer, the Atlas,
   Sky, Zombie Siege, Sailing (tests/games.test.cjs: 19 checks with all of them beside; a game a check cannot find is
   said, not failed; GitHub fetches them all). The Sky turns looking down off, as in VR Portal: the button is the way
-  home there. Not yet: Blocks (a
-  window, not a page).
+  home there. All of VR Portal's
+  games now run here (Blocks since 0.16.0).
 - Step 9, the hand finder lent (0.13.0): src/lend-hands.js gives a game the rebuild's own hand finder, in the shape VR
   Portal's home lends its own (one hand; two hands, with the look for hands held apart). The finder works in its own
   thread and a game asks for an answer at once, so each ask sends the newest camera picture and the game is given the
@@ -125,3 +125,10 @@ Decided along the way:
   canvas in its page), and the home's again after; the sending part (src/vrportal/44-stream.js, VR Portal 2.99.14's)
   follows a change of canvas within a second. Checked live once against VR Portal's PC page: the home (dark), Sailing
   (light) while it played, the home again; the games set checks which picture is chosen.
+- Step 9, Blocks (0.16.0), the last game: VR Portal's own Blocks (src/vrportal/20-blocks.js) run unchanged in the drawing
+  thread (src/blocks.js), given a stand-in pointer, the room's lasting lights, and its window to the right of the table.
+  Two things three.js's WebGPU drawing needed that VR Portal's WebGL did not: the blocks of a colour are one instanced
+  shape, whose store of places WebGPU sizes at its first drawing (VR Portal starts it at none, so one block showed);
+  the wrapped three.js gives the shape its full room for its first drawings. And the table made anew at each opening
+  held the view up to 250 ms; it is made once before Start and kept, hidden when closed (14 ms worst after). Quick set:
+  five Blocks checks, one reading the picture itself. Step 9 is done: every game VR Portal has runs here.

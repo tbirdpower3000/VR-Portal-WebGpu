@@ -6,6 +6,8 @@
 //      viewer's button) picks; the report's lines; a second Start after Stop.
 //   2. the phone on its side with the screen upright (rotation lock): the view turned a quarter.
 //   3. a made-up sky (?skytest=1): the Bird tracker follows a small thing crossing it, its ring within a degree.
+//   4. Blocks: blocks put down where the ring is (each one seen in the picture), taken away, undone, the table
+//      cleared on a second pick, kept under VR Portal's own name, put away with its window.
 // On this PC it uses the installed Chrome (the graphics card, WebGPU); on GitHub, Playwright's own browser, which
 // draws with WebGL in software: the limits below allow for that.
 'use strict';
@@ -99,6 +101,34 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     const med = off.slice().sort((x, y) => x - y)[off.length >> 1]; /* (the median: the made-up thing jumps back to its start every 4 s, and for a moment after a jump the tracker still follows where it was) */
     ok('the Bird tracker follows a small thing crossing a made-up sky, its ring within a degree of it (most looks)', off.length >= 3 && med < 1, { median: med, all: off });
     await p.evaluate(() => window.__app.stop()); await ctx.close(); }
+
+  // ---- 4. Blocks ----
+  { const ctx = await b.newContext({ viewport: { width: 852, height: 393 }, permissions: ['camera'] }), p = await ctx.newPage(); watch(p);
+    await p.addInitScript(() => { localStorage.removeItem('vrBlocks'); localStorage.setItem('vrHomeRest', 'false'); }); /* (no resting: the ring passes over tiles here) */
+    await p.goto(base + '/?auto=1&fakehand=1'); await p.waitForFunction(() => window.__app && window.__app.ready(), null, { timeout: 90000 });
+    await p.click('#go'); await p.evaluate(() => { window.__app.handOff(); window.__app.look(0, 0); }); await wait(4000);
+    const w0 = (await S(p)).worst; await p.evaluate(() => window.__app.test({ open: 'Blocks' })); await wait(2200); const w1 = (await S(p)).worst;
+    ok('Blocks: opening it does not hold the view (the table is made before Start and kept; made at each opening it held it 200 ms and more)', CI || w1 < Math.max(w0, 30) + 25, CI ? 'not judged on GitHub: software drawing' : { before: Math.round(w0), after: Math.round(w1) });
+    const B = async () => { await wait(1100); return (await S(p)).blocks; }; /* (the drawing thread's numbers come once a second) */
+    const tap = async (y, pi) => { await p.evaluate(([y, pi]) => window.__app.look(y, pi), [y, pi]); await wait(600); await p.mouse.click(426, 196); await wait(600); };
+    // the orange of the blocks, counted in the lower part of the picture (the table), from a screenshot read in the page
+    const orange = async () => { await p.evaluate(() => window.__app.look(0, -20)); await wait(1200); const png = (await p.screenshot()).toString('base64');
+      return p.evaluate(async (s) => { const i = new Image(); await new Promise((r) => { i.onload = r; i.src = 'data:image/png;base64,' + s; }); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, Math.round(i.height * 0.42), i.width, Math.round(i.height * 0.4)).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > 120 && d[k + 1] > 40 && d[k + 1] < 120 && d[k + 2] < 60 && d[k] - d[k + 1] > 60) n++; return n; }, png); };
+    const none = await orange(); await tap(0, -20); const one = await orange();
+    await tap(4, -22); await tap(-4, -22); await tap(0, -20); const four = await orange(), b4 = await B();
+    ok('Blocks: each pinch puts a block where the ring is, and every block is drawn (more of the table orange with four than with one)', b4.count === 4 && one > none && four - none > 2 * (one - none), { blocks: b4.count, orange: [none, one, four] });
+    const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('vrBlocks') || '[]').length);
+    ok("Blocks: what is built is kept under VR Portal's own name (vrBlocks)", kept === 4, kept);
+    await p.evaluate(() => window.__app.test({ choose: 'blk:mode' })); await tap(0, -20); const rm = await B();
+    await p.evaluate(() => window.__app.test({ choose: 'blk:undo' })); await wait(400); const un = await B();
+    await p.evaluate(() => window.__app.test({ choose: 'blk:clear' })); await wait(400); const once = await B();
+    await p.evaluate(() => window.__app.test({ choose: 'blk:clear' })); await wait(400); const twice = await B();
+    ok('Blocks: Remove takes away the block looked at, Undo puts it back, and Clear needs a second pick', rm.mode === 'remove' && rm.count === 3 && un.count === 4 && once.count === 4 && twice.count === 0, { removed: rm.count, undone: un.count, clearOnce: once.count, clearTwice: twice.count });
+    await p.evaluate(() => window.__app.test({ choose: 'blk:undo' })); await wait(300);
+    await p.evaluate(() => window.__app.test({ close: true })); await wait(1200); const shut = await B();
+    await p.evaluate(() => window.__app.stop()); const rep = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)).find((l) => l.startsWith('Blocks:')) || '';
+    ok('Blocks: the table goes with its window, and the report counts what was done', !shut.on && shut.count === 4 && /opened 1 times; 4 placed, 1 removed, 2 undone; 4 on the table/.test(rep), { on: shut.on, rep });
+    await ctx.close(); }
 
   ok('no error on any page', errs.length === 0, errs.slice(0, 3).join(' | ') || null);
   await b.close(); srv.close();

@@ -80,14 +80,14 @@ export function makeWindows(THREE, font, scene) {
     }
     if (warm) { const hot = textMesh(THREE, font, 'Close', { em: deg(sizes.button), color: GLASS.hotInk, align: 'center' }); hot.position.z = 0.004; win.add(hot);
       win.rotateY(Math.PI); win.traverse((o) => { o.frustumCulled = false; }); scene.add(win); state.warm = true; return; }
-    scene.add(win); state.open = true; state.app = app.name; state.openedAt = performance.now(); if (!was) state.opened++; /* (openedAt: when its buttons appeared, for resting: a thing that appears under the ring is not picked) */
+    scene.add(win); state.open = true; state.app = app.name; state.about = app.about; state.openedAt = performance.now(); if (!was) state.opened++; /* (openedAt: when its buttons appeared, for resting: a thing that appears under the ring is not picked) */
     state.size = { titleDeg: sizes.title, bodyDeg: sizes.body, buttonDeg: sizes.button, closeAcrossDeg: 11 };
     if (was && was.hover) { state.hover = ''; win.updateMatrixWorld(true); } // (the ring's button is lit again on the next look)
   }
   function lit(id, on) { const b = btns.find((x) => x.userData.id === id); if (!b) return; paint(b.userData.U, b.userData.selected ? SEL : BTN); if (on) { b.userData.U.top.value.set(GLASS.hot); b.userData.U.bottom.value.set('#e9b860'); } b.userData.label.material = material(font, on ? GLASS.hotInk : GLASS.ink); }
   // the same window with its choices changed (which is marked, a button's words): changed in place, nothing made anew
   function update(app) {
-    if (!win || state.app !== app.name) return false; const want = app.buttons || [];
+    if (!win || state.app !== app.name || app.about !== state.about) return false; const want = app.buttons || []; /* (its words changed too: made again where it is) */
     if (want.length !== btns.length - 1 || want.some((b, k) => btns[k].userData.id !== b.id)) return false;
     want.forEach((b, k) => { const m = btns[k]; m.userData.selected = !!b.selected;
       if (b.label !== m.userData.text) { const old = m.userData.label, t = textMesh(THREE, font, b.label, { em: deg(sizes.button), color: GLASS.ink, align: 'center' }); t.position.copy(old.position); t.renderOrder = 14; win.remove(old); old.geometry.dispose(); win.add(t); m.userData.label = t; m.userData.text = b.label; }

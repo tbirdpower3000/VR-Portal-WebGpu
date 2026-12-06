@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.16.0: Blocks, VR Portal's building game, the last of its games: a table below eye level to build on, a block at
+  a time; what is built is kept, and shared with VR Portal. With it, every game VR Portal has can be played here.
 - 0.15.0: the Webcam's "what you see" sends the game while one is playing, and the home again after (as VR Portal
   2.99.14).
 - 0.14.0: a game's own choices are on its window, made before Play, as on VR Portal's card (Skeet's aim, Fruit

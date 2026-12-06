@@ -21,7 +21,18 @@ export function pooledThree(THREE) {
     let m = pool.pop(); if (m) made.reused++; else { m = new THREE.MeshLambertMaterial(); made.n++; m.dispose = () => { pool.push(m); }; }
     m.color.set(0xffffff); m.opacity = 1; m.transparent = false; m.side = THREE.FrontSide; m.depthWrite = true; m.userData = {}; m.setValues(p || {}); return m;
   }
-  const T = Object.create(THREE); Object.defineProperty(T, 'MeshLambertMaterial', { value: MeshLambertMaterial }); Object.defineProperty(T, 'pool', { value: made }); return T; /* (defined, not assigned: three.js's module itself takes no new names) */
+  // Blocks draws all the blocks of one colour as one shape (an InstancedMesh), made with room for 384 and shown with as
+  // many as are on the table, none at first. three.js's WebGPU drawing (r178) sizes its store of their places by how
+  // many there are the first time the shape is drawn (InstanceNode: buffer of max(count, 1)), so only the first block of
+  // each colour was ever shown (5 Dec 2026). Here the shape says it has its full room for its first few drawings (both
+  // eyes, each way of drawing), the places not in use shrunk to nothing so they show nothing, then its true number.
+  class InstancedMesh extends THREE.InstancedMesh {
+    constructor(g, m, cap) { super(g, m, cap); this.cap = cap; this.drawnTimes = 0; this.n = cap; this.instanceMatrix.array.fill(0); }
+    get count() { return this.drawnTimes < 8 ? this.cap : this.n; }
+    set count(v) { this.n = v; }
+    onAfterRender() { this.drawnTimes++; }
+  }
+  const T = Object.create(THREE); Object.defineProperty(T, 'MeshLambertMaterial', { value: MeshLambertMaterial }); Object.defineProperty(T, 'InstancedMesh', { value: InstancedMesh }); Object.defineProperty(T, 'pool', { value: made }); return T; /* (defined, not assigned: three.js's module itself takes no new names) */
 }
 
 export function makeViewer(THREE, VRE, scene, cam, onSave, firstModel, prepare) {
@@ -43,7 +54,7 @@ export function makeViewer(THREE, VRE, scene, cam, onSave, firstModel, prepare) 
   const ready = async () => { if (!v.on || !v.root || !prepare) return; v.root.visible = false; try { await prepare(v.root); } catch (e) {} if (v.root) v.root.visible = true; };
   const yp = (q) => { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); return [Math.atan2(f.x, -f.z), Math.asin(Math.max(-1, Math.min(1, f.y)))]; };
   const api = {
-    v, state: S,
+    v, state: S, room, /* (room: the scene with its lights kept for good, for Blocks too) */
     // show model i of the list (its file fetched the first time), where the last one was
     async show(i) {
       await listed(); const L = S.list; if (S.busy || !L.length) return false; i = ((i % L.length) + L.length) % L.length; const e = L[i];
