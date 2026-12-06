@@ -146,6 +146,7 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     // VR Portal's rule; Recenter brings the screen back in front; closing the screen goes back to the wall
     await p.evaluate(() => { window.__app.test({ close: true }); window.__app.look(0, 0); }); await wait(600);
     await p.evaluate(() => window.__app.test({ open: 'Video' })); await wait(1300); const wl = (await S(p)).wall;
+    const away1 = (await S(p)).tilesAway;
     ok('Video: its tile opens the wall of videos, its Up next shelf from the profile (two lined up), each card with its picture', !!wl && wl.on && wl.cards === 2 && wl.thumbs === 2, wl);
     await p.evaluate(() => window.__app.test({ wall: 'card0' })); await p.waitForFunction(() => window.__app.stats.video && window.__app.stats.video.ready >= 2, null, { timeout: 15000 }).catch(() => {});
     await wait(1600); /* (the players are hidden for half a second just after they appear: see video-page.js, relayer) */
@@ -165,7 +166,8 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.evaluate(() => window.__app.test({ close: true })); await wait(1300);
     const gone = await p.evaluate(() => document.querySelectorAll('#vidLayer > div').length), back = (await S(p)).wall;
     ok('Video: closing the screen takes the players away and goes back to the wall', gone === 0 && !(await S(p)).video.on && back.on, { players: gone, wall: back.on });
-    await p.evaluate(() => window.__app.test({ close: true })); await wait(500);
+    const away2 = (await S(p)).tilesAway; await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const away3 = (await S(p)).tilesAway;
+    ok('Video: the tiles are put away while the wall or the screen is open, and come back when the wall closes', away1 === true && away2 === true && away3 === false, { wall: away1, backToWall: away2, closed: away3 });
     // Try-out: this rebuild's list, one thing at a time; an answer is kept and goes out in the report's line
     await p.evaluate(() => window.__app.test({ open: 'Try-out' })); await wait(1500);
     await p.evaluate(() => window.__app.test({ choose: 'try:keep' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:skip' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:remove' })); await wait(1300);

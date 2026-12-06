@@ -39,6 +39,7 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.23.1: while Video is in use (its wall or its screen), the tiles are put away; they come back when the wall closes.
 - 0.23.0: Video: the wall of videos to choose from (YouTube's own pictures), and a YouTube screen in the room with its
   buttons below, as in VR Portal. What plays next is VR Portal's own choosing, with your YouTube key; your pasted link,
   your profile and its settings are shared with VR Portal.

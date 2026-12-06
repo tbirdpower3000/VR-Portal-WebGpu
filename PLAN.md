@@ -176,3 +176,6 @@ Decided along the way:
   the view runs well under its best; then 75 a second, 6 runs of 6. The pause as a video starts: 107 ms in most runs
   (VR Portal on the same PC: 147-160). Without the lens fitting the screen is placed through the eye cameras themselves.
   Not tried: the iPhone's strip (Edge), the phone.
+- Video, the tiles put away (0.23.1, the owner: "can we have tiles disappear while we are using the video app"): while
+  the wall or the screen is open, the tiles (and the Water style's water) are hidden and nothing aims at them; closing
+  the screen goes back to the wall, and closing the wall brings them back.
