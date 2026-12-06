@@ -176,6 +176,13 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     ok('Video: closing the screen takes the players away and goes back to the wall', gone === 0 && !(await S(p)).video.on && back.on, { players: gone, wall: back.on });
     const away2 = (await S(p)).tilesAway; await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const away3 = (await S(p)).tilesAway;
     ok('Video: the tiles are put away while the wall or the screen is open, and come back when the wall closes', away1 === true && away2 === true && away3 === false, { wall: away1, backToWall: away2, closed: away3 });
+    // the 3D viewer: its model in a window of its own (a glass frame with its name), the tiles put away meanwhile, its
+    // buttons' window under the frame with its lowest button within 40 degrees down; all back as it was on closing
+    await p.evaluate(() => { window.__app.test({ close: true }); window.__app.look(0, 0); }); await wait(600);
+    await p.evaluate(() => window.__app.test({ open: '3D viewer' })); await p.waitForFunction(() => window.__app.stats.viewer && window.__app.stats.viewer.on && window.__app.stats.viewFrame, null, { timeout: 15000 }).catch(() => {}); await wait(1500);
+    { const v = await S(p), low = v.windows && v.windows.layout ? Math.min(...v.windows.layout.buttons.map((x) => x.pitch)) : null;
+      await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const after = await S(p);
+      ok('3D viewer: the model in a window of its own, the tiles put away, its buttons within 40 degrees down; all back on closing', v.viewFrame && v.tilesAway && low != null && low >= -40 && !after.viewFrame && !after.tilesAway, { frame: v.viewFrame, away: v.tilesAway, lowest: low, after: [after.viewFrame, after.tilesAway] }); }
     // Try-out: this rebuild's list, one thing at a time; an answer is kept and goes out in the report's line
     await p.evaluate(() => window.__app.test({ open: 'Try-out' })); await wait(1500);
     await p.evaluate(() => window.__app.test({ choose: 'try:keep' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:skip' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:remove' })); await wait(1300);

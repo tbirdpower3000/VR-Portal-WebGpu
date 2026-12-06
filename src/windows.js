@@ -124,5 +124,22 @@ export function makeWindows(THREE, font, scene) {
   function moveTo(yaw, pitchDeg) { if (!win) return; const pitch = (pitchDeg * Math.PI) / 180, was = state.layout ? state.layout.pitch : 0;
     win.position.set(Math.sin(yaw) * Math.cos(pitch) * DIST, Math.sin(pitch) * DIST, -Math.cos(yaw) * Math.cos(pitch) * DIST); win.lookAt(0, 0, 0); win.updateMatrixWorld(true);
     if (state.layout) { const d = pitchDeg - was; state.layout.pitch = +pitchDeg.toFixed(1); state.layout.buttons.forEach((b) => { b.pitch = +(b.pitch + d).toFixed(1); }); } }
-  return { open, close, aim, update, current, moveTo, state };
+  // A frame: a glass panel with a name along its top, nothing on it to pick, for something that stands in front of it (the
+  // 3D viewer's model). wDeg, hDeg: its size in degrees at dist metres; its name's capitals 2.6 degrees (as a title).
+  // -> { group, setTitle(text), place(yaw, pitch) }
+  function frame(wDeg, hDeg, dist) {
+    const at = (d) => 2 * dist * Math.tan((d * Math.PI) / 360), w = at(wDeg), h = at(hDeg), g = new THREE.Group();
+    const back = rounded(THREE, w, h, at(2.2), GLASS); back.renderOrder = -5; back.material.depthWrite = false; g.add(back); /* (drawn before the model, so the model stands in front of it) */
+    let name = null, tab = null;
+    const api = { group: g,
+      // its name in a tab on its top edge, like a window's title bar: above the glass, so the model in front never hides it
+      setTitle(text) { if (name && name.userData.text === text) return; if (name) { g.remove(name); name.geometry.dispose(); } if (tab) { g.remove(tab); pool.push(tab.material); tab = null; }
+        name = textMesh(THREE, font, text, { em: at(sizes.title), color: GLASS.ink, maxWidth: w - 2 * at(2.4) }); name.userData.text = text;
+        const tw = name.userData.width + 2 * at(2.2), th = name.userData.height + 2 * at(1.1); tab = rounded(THREE, tw, th, at(1.6), GLASS); tab.renderOrder = -5; tab.material.depthWrite = false;
+        tab.position.set(-w / 2 + at(2.4) + tw / 2, h / 2 + th / 2 + at(0.6), 0); g.add(tab);
+        name.position.set(-w / 2 + at(2.4) + at(2.2), h / 2 + at(0.6) + th - at(1.1), 0.002); name.renderOrder = -4; g.add(name); },
+      place(yaw, pitch) { g.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, -Math.cos(yaw) * Math.cos(pitch) * dist); g.lookAt(0, 0, 0); g.updateMatrixWorld(true); } };
+    scene.add(g); g.visible = false; return api;
+  }
+  return { open, close, aim, update, current, moveTo, frame, state };
 }

@@ -69,7 +69,7 @@ export function makeViewer(THREE, VRE, scene, cam, onSave, firstModel, prepare) 
       const p = v.part(), n = v.model ? v.model.parts.length : 0, d = v.on ? v.size() : null, r = (q) => (q >= 100 ? Math.round(q) : Math.round(q * 10) / 10);
       const size = d ? r(d[0]) + ' x ' + r(d[1]) + ' x ' + r(d[2]) + ' ' + v.unit : '';
       const about = S.busy ? 'Fetching ' + S.busy + '...' : S.err ? S.err : !v.on ? 'Opening...' : p ? (v.sel + 1) + ' of ' + n + ': ' + p.name + '. ' + (p.desc || '') + (p.spec ? ' (' + p.spec + ')' : '') : (v.model.title || '') + ': ' + n + ' parts, ' + size + '. Pinch on it and turn your head to turn it.';
-      return { name: '3D viewer', width: 46, pitchShift: -31, about, buttons: [ /* (words, not arrows: the letter sheet has no arrows) */
+      return { name: '3D viewer', width: 60, cols: 3, pitchShift: -31, about, buttons: [ /* (three to a row, so the window is short: it is placed under the model's own window, its lowest button within 40 degrees down) */ /* (words, not arrows: the letter sheet has no arrows) */
         { id: 'mod:prev', label: 'Previous' }, { id: 'mod:next', label: 'Next model' },
         { id: 'mod:pull', label: v.t > 0.5 ? 'Put together' : 'Pull apart' }, { id: 'mod:part', label: v.sel < 0 ? 'Part by part' : 'Next part', selected: v.sel >= 0 },
         { id: 'mod:turn', label: v.turn ? 'Turning: on' : 'Turning: off', selected: v.turn }, { id: 'mod:view', label: 'View: ' + S.view }] };

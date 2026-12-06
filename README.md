@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.25.0: the 3D viewer's model stands in a window of its own, a glass frame with its name on top, and the tiles are
+  put away while it is open; its buttons sit just under it, within easy reach.
 - 0.24.0: every window's words made larger (capitals 2.3 degrees tall, the rule for reading through the lenses), and
   windows widen to fit their buttons; Video's buttons on two pages and its window kept within easy reach; the wall of
   videos made squarer, four to a page, with larger words.

@@ -188,3 +188,9 @@ Decided along the way:
   screen; the wall, 77 degrees wide, is now 62, two cards to a row, four to a page). Also: the tile highlight goes with
   the tiles; the report has a Video placement line, because on the iPhone the picture stood small and to the left of
   the screen (6 Dec 2026, the owner's photo; not seen here at the iPhone's size in Chrome: the next report will say why).
+- The 3D viewer's model in a window of its own (0.25.0, the owner: "lets put the 3-d model in it's own window"): a glass
+  frame just behind the model (windows.js: frame; 40 by 26 degrees at 1.45 m), its name in a tab on its top edge so the
+  model never hides it; the tiles put away while it is open; its buttons three to a row, their window placed by
+  measurement just under the frame (lowest button 38 degrees down). Found by the new check: closing the viewer's window
+  any way but its own Close left the model open (and so the tiles away); the model now goes with its window, as
+  Blocks and Video do.
