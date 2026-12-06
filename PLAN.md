@@ -132,3 +132,8 @@ Decided along the way:
   the wrapped three.js gives the shape its full room for its first drawings. And the table made anew at each opening
   held the view up to 250 ms; it is made once before Start and kept, hidden when closed (14 ms worst after). Quick set:
   five Blocks checks, one reading the picture itself. Step 9 is done: every game VR Portal has runs here.
+- Step 6, the rest of the tools, one at a time. Recenter (0.17.0): as VR Portal's, no window of its own: where you face
+  becomes straight ahead and a short note says so. Setting straight ahead afresh (here, back from a game, the phone
+  turned) jumped the head's direction, which the Rust head prediction read as a fast turn and carried the view past for
+  a tenth of a second; it now forgets the readings before (head_reset, with a Rust check). Left: Video, Paint, Room
+  measure, Objects, HVAC calculator, Second screen, Try-out, Self-test.

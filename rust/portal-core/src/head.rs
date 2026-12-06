@@ -43,6 +43,9 @@ impl Head {
         let k = self.newest(); let ahead = ((t - self.t[k]).max(0.0)).min(self.max_lead) / 1000.0;
         Some(norm(mul(exp([self.rate[0] * ahead, self.rate[1] * ahead, self.rate[2] * ahead]), self.q[k])))
     }
+    // straight ahead set afresh (Recenter, back from a game, the phone turned): the readings before it are of another
+    // straight ahead, and a turning speed worked out across the jump would carry the view far past where the head is
+    pub fn reset(&mut self) { self.n = 0; self.head = 0; self.rate = [0.0; 3]; }
     pub fn rate_deg(&self) -> f64 { (self.rate[0] * self.rate[0] + self.rate[1] * self.rate[1] + self.rate[2] * self.rate[2]).sqrt().to_degrees() }
 }
 
@@ -58,6 +61,17 @@ mod tests {
         let last = 19.0 * 16.0; let q = h.at(last + 30.0).unwrap();
         assert!((yaw_of(q) - 60.0 * (last + 30.0) / 1000.0).abs() < 0.05, "predicted {}", yaw_of(q));
         assert!((h.rate_deg() - 60.0).abs() < 1.0, "rate {}", h.rate_deg());
+    }
+    #[test]
+    fn a_reset_forgets_the_turn_across_a_jump() {
+        let mut h = Head::new();
+        for i in 0..10 { h.push(i as f64 * 16.0, yaw(0.0)); }
+        h.reset(); h.push(160.0, yaw(30.0)); h.push(176.0, yaw(30.0)); // straight ahead moved by 30 degrees: no turn
+        assert!((yaw_of(h.at(200.0).unwrap()) - 30.0).abs() < 1e-9, "predicted {}", yaw_of(h.at(200.0).unwrap()));
+        let mut g = Head::new();
+        for i in 0..10 { g.push(i as f64 * 16.0, yaw(0.0)); }
+        g.push(160.0, yaw(30.0)); // without it, the jump reads as a fast turn and the view is carried past
+        assert!((yaw_of(g.at(200.0).unwrap()) - 30.0).abs() > 5.0);
     }
     #[test]
     fn still_head_stays_still_and_lead_is_capped() {

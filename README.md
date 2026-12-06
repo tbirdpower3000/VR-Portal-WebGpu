@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.17.0: Recenter: pinch its tile and where you face becomes straight ahead, with a short note, as in VR Portal.
+  The view no longer jumps past where you look when straight ahead is set afresh (also on coming back from a game).
 - 0.16.0: Blocks, VR Portal's building game, the last of its games: a table below eye level to build on, a block at
   a time; what is built is kept, and shared with VR Portal. With it, every game VR Portal has can be played here.
 - 0.15.0: the Webcam's "what you see" sends the game while one is playing, and the home again after (as VR Portal

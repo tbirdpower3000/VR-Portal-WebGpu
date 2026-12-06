@@ -126,6 +126,12 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     ok('Blocks: Remove takes away the block looked at, Undo puts it back, and Clear needs a second pick', rm.mode === 'remove' && rm.count === 3 && un.count === 4 && once.count === 4 && twice.count === 0, { removed: rm.count, undone: un.count, clearOnce: once.count, clearTwice: twice.count });
     await p.evaluate(() => window.__app.test({ choose: 'blk:undo' })); await wait(300);
     await p.evaluate(() => window.__app.test({ close: true })); await wait(1200); const shut = await B();
+    // Recenter: looking 60 degrees aside, where you face becomes straight ahead: the middle tile is in front again, a note
+    // says so and goes by itself, and the head's turning speed is not thrown by the jump
+    await p.evaluate(() => window.__app.look(0, 0)); await wait(1500); const mid = (await S(p)).aimed;
+    await p.evaluate(() => window.__app.look(60, 0)); await wait(1500); const aside = (await S(p)).aimed;
+    await p.evaluate(() => window.__app.test({ recenter: true })); await wait(1100); const rc1 = await S(p); await wait(1500); const rc2 = await S(p);
+    ok('Recenter: where you face becomes straight ahead (the middle tile in front again), a note says so and goes by itself, and the view is not thrown', !!mid && aside !== mid && rc2.aimed === mid && rc1.windows.open === 'Straight ahead set' && !rc2.windows.open && rc1.turnRate < 20, { mid, aside, after: rc2.aimed, note: rc1.windows.open, turnRate: rc1.turnRate });
     await p.evaluate(() => window.__app.stop()); const rep = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)).find((l) => l.startsWith('Blocks:')) || '';
     ok('Blocks: the table goes with its window, and the report counts what was done', !shut.on && shut.count === 4 && /opened 1 times; 4 placed, 1 removed, 2 undone; 4 on the table/.test(rep), { on: shut.on, rep });
     await ctx.close(); }

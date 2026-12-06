@@ -8,7 +8,7 @@ import { makeLender } from './lend-hands.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.16.0';
+const VERSION = '0.17.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -22,6 +22,11 @@ const fromEuler = (x, y, z) => { const c1 = Math.cos(x / 2), c2 = Math.cos(y / 2
 const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const screenAngle = () => ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D;
 let yaw0 = null; // (straight ahead is where you face when it starts, and again when the phone goes on its side into the viewer)
+let recenters = 0;
+// straight ahead set afresh: where you face now (Recenter; back from a game; the phone turned). The drawing thread's head
+// prediction forgets the readings before, which were of another straight ahead (a jump read as a fast turn carried the view past)
+function recenter() { yaw0 = null; autoAgain = true; if (worker) worker.postMessage({ headReset: true }); }
+let autoYaw = 0, autoAgain = false; /* (the checks' stand-in head, ?auto=1, sets straight ahead afresh the same way: from a Recenter on) */
 // With rotation lock on, the page stays upright when the phone goes sideways into the viewer (seen on the phone, 5 Dec 2026:
 // the two eyes side by side across the upright screen). As in VR Portal's engine: the sensors show which way the phone was
 // turned (its right-hand edge points up or down), and the whole view is then drawn a quarter turn round to match.
@@ -32,7 +37,7 @@ function fit() { const pw = innerWidth, ph = innerHeight, land = !TOUCH || pw > 
 const turnOf = (e) => { let s = screenAngle(); let q = fromEuler((e.beta || 0) * D, (e.alpha || 0) * D, -(e.gamma || 0) * D);
   q = mul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);
   if (TOUCH && innerHeight > innerWidth) { const ry = 2 * (q[0] * q[1] + q[3] * q[2]), nr = ry > 0.6 ? 90 : ry < -0.6 ? -90 : Math.abs(ry) < 0.3 ? 0 : rot;
-    if (nr !== rot) { rot = nr; yaw0 = null; if (worker) worker.postMessage({ size: fit() }); } s = rot * D; }
+    if (nr !== rot) { rot = nr; recenter(); if (worker) worker.postMessage({ size: fit() }); } s = rot * D; }
   const qp = rot ? q : null; /* (the picture's own axes: with the page upright and the phone on its side, the picture comes upright to the page) */
   q = mul(q, [0, 0, Math.sin(-s / 2), Math.cos(-s / 2)]);
   if (yaw0 === null) { const f = [2 * (q[0] * q[2] + q[3] * q[1]), 2 * (q[1] * q[2] - q[3] * q[0]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])]; yaw0 = Math.atan2(f[0], f[2]); }
@@ -67,9 +72,10 @@ function drawStart() {
     if (m.save) for (const k in m.save) { try { localStorage.setItem(k, JSON.stringify(m.save[k])); } catch (e) {} }
     if (m.skyCtl) skyCtl(m.skyCtl);
     if (m.camCtl) camCtl(m.camCtl);
+    if (m.recenter) { recenters++; recenter(); }
     if (m.play && !playing()) host.play(new URL(m.play.url, VRP_BASE()).href, m.play.name);
     if (m.primed) { drawReady = true; drawPrimeMs = m.ms; gpuBench = m.bench; readyNote(); }
-    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.picking) stats.picking = s.picking; if (s.viewer) stats.viewer = s.viewer; stats.blocks = s.blocks; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
+    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.picking) stats.picking = s.picking; if (s.viewer) stats.viewer = s.viewer; stats.blocks = s.blocks; stats.aimed = s.aimed; stats.turnRate = s.turnRate; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
   const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, surround: saved(), style: String(got('vrStyle', 'glass')), model: String(got('vrHomeModel', 'headset')), blocks: got('vrBlocks', []), rest: got('vrHomeRest', true) !== false, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES, opts: gameOpts() }, [off]);
 }
@@ -151,7 +157,7 @@ const VRP_BASE = () => new URL('../VR-Portal/', location.href); /* (VR Portal's 
 const lender = makeLender({ video: () => video, send: (f) => { if (!handW || handBusy) return false; handBusy = true; handW.postMessage({ frame: f }, [f]); return true; }, post: (m) => { if (handW) handW.postMessage(m); } });
 const host = makeHost({ video: () => video, stream: () => stream, info: () => camInfo, audio: () => audioCtx, pitch: () => headPitch, lend: () => (handW && handStats.ready && !/^not running/.test(handStats.delegate) ? lender : null),
   onShown(g) { if (worker) worker.postMessage({ pause: true }); },
-  onBack(g) { gamesPlayed.push({ name: g.name, readyMs: g.readyMs, secs: g.secs, hands: g.lent ? g.handAnswers + ' of ' + g.handLooks : '' }); yaw0 = null; if (worker) worker.postMessage({ pause: false }); } });
+  onBack(g) { gamesPlayed.push({ name: g.name, readyMs: g.readyMs, secs: g.secs, hands: g.lent ? g.handAnswers + ' of ' + g.handLooks : '' }); recenter(); if (worker) worker.postMessage({ pause: false }); } });
 const playing = () => !!host.playing;
 const viewCanvas = () => { const g = host.playing; return (g && g.shown && g.canvas && g.canvas()) || $('view'); }; /* (the Webcam's "what you see": the game's own picture while one plays) */
 async function start(auto) {
@@ -173,7 +179,9 @@ async function start(auto) {
   if (!skyW) skyStart(); const ch2 = new MessageChannel(); skyW.postMessage({ port: ch2.port1 }, [ch2.port1]); worker.postMessage({ skyPort: ch2.port2, skyRes: +got('vrSkyRes', 0) || 0 }, [ch2.port2]); /* (the sky tracker's own channel to the drawing thread) */
   camTell(); /* (the Webcam's window knows the code before anything is fetched) */
   addEventListener('resize', () => worker && worker.postMessage({ size: fit() }));
-  if (auto) { const t0 = abs(); setInterval(() => { const t = (abs() - t0) / 1000; if (fixedLook) { const [y, p] = fixedLook; send(mul([0, Math.sin(y * D / 2), 0, Math.cos(y * D / 2)], [Math.sin(p * D / 2), 0, 0, Math.cos(p * D / 2)])); return; } send(mul([0, Math.sin(14 * D * Math.sin(t * 0.7) / 2), 0, Math.cos(14 * D * Math.sin(t * 0.7) / 2)], [Math.sin(4 * D * Math.sin(t * 0.5) / 2), 0, 0, Math.cos(4 * D * Math.sin(t * 0.5) / 2)])); }, 16); }
+  autoAgain = false; autoYaw = 0;
+  const sendAuto = (q) => { if (autoAgain) { autoAgain = false; autoYaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])); } send(mul([0, Math.sin(-autoYaw / 2), 0, Math.cos(-autoYaw / 2)], q)); };
+  if (auto) { const t0 = abs(); setInterval(() => { const t = (abs() - t0) / 1000; if (fixedLook) { const [y, p] = fixedLook; sendAuto(mul([0, Math.sin(y * D / 2), 0, Math.cos(y * D / 2)], [Math.sin(p * D / 2), 0, 0, Math.cos(p * D / 2)])); return; } sendAuto(mul([0, Math.sin(14 * D * Math.sin(t * 0.7) / 2), 0, Math.cos(14 * D * Math.sin(t * 0.7) / 2)], [Math.sin(4 * D * Math.sin(t * 0.5) / 2), 0, 0, Math.cos(4 * D * Math.sin(t * 0.5) / 2)])); }, 16); }
   else addEventListener('deviceorientation', (e) => { if (e.alpha == null) return; sensor = true; send(turnOf(e)); });
   // each camera picture, as it comes, handed to the drawing thread as a video frame (or a picture, where there are none)
   const canFrame = typeof VideoFrame !== 'undefined';
@@ -202,6 +210,7 @@ function report() {
     'Windows: ' + (stats.windows ? stats.windows.opened + ' opened, ' + stats.windows.closed + ' closed by Close' + (stats.windows.open ? ', ' + stats.windows.open + ' open at Stop' : '') + (stats.windows.size ? '; words ' + stats.windows.size.bodyDeg + ' degrees tall (titles ' + stats.windows.size.titleDeg + '), Close ' + stats.windows.size.closeAcrossDeg + ' degrees across' : '') : 'none opened') + '; letters: ' + (stats.font ? (stats.font.error ? 'could not be made (' + stats.font.error + ')' : stats.font.face + ', ' + (stats.font.sdf ? 'sharp at any size (a distance field made by the Rust part in ' + stats.font.sdfMs + ' ms)' : 'from a plain picture (the Rust part was not in)') + ', ready in ' + stats.font.ms + ' ms') : 'not made'),
     'Tiles: ' + (stats.tiles ? (stats.tiles.error ? 'VR Portal' + String.fromCharCode(8217) + 's drawing code could not be loaded (' + stats.tiles.error + ')' : 'style ' + stats.tiles.style + ', drawn by VR Portal' + String.fromCharCode(8217) + 's own code, ' + stats.tiles.drawn + ' pictures in ' + stats.tiles.ms + ' ms all told, letters ' + stats.tiles.face + (stats.tiles.water && stats.tiles.water.on ? '; the water moving in its vials' + (stats.tiles.water.bursts ? ', ' + stats.tiles.water.bursts + (stats.tiles.water.bursts === 1 ? ' burst' : ' bursts') + ' on opening' : '') : '')) : '-'),
     'Surroundings: ' + (stats.surround ? (stats.surround.dark ? 'Black' : stats.surround.value === 0 ? 'my room' : stats.surround.value === 0.5 ? 'my room, dimmed' : stats.surround.value === 1 ? stats.surround.scene : 'blend ' + Math.round(stats.surround.value * 100) + '%, ' + stats.surround.scene) + (['sky', 'tide', 'heather', 'ember', 'hangar', 'notebook'].includes(stats.surround.wanted) ? '' : ' (the scene ' + stats.surround.wanted + ' from VR Portal is not here yet)') + (stats.surround.ticks ? '; Waves drawn ' + stats.surround.ticks + ' times' : '') + (stats.surround.inkErr ? '; the Notebook could not be made (' + stats.surround.inkErr + ')' : stats.surround.inkMs != null ? '; the Notebook made in ' + stats.surround.inkMs + ' ms before Start' : '') : '-'),
+    'Recenter: ' + (recenters ? recenters + ' times' : 'not used'),
     'Blocks: ' + (stats.blocks && stats.blocks.opened ? 'opened ' + stats.blocks.opened + ' times; ' + stats.blocks.placed + ' placed, ' + stats.blocks.removed + ' removed, ' + stats.blocks.undone + ' undone; ' + stats.blocks.count + ' on the table' : 'not used'),
     '3D viewer: ' + (stats.viewer && stats.viewer.opened ? 'opened ' + stats.viewer.opened + ' times; turned by hand ' + stats.viewer.turned + ' times' + (stats.viewer.on ? '; showing ' + stats.viewer.model : '') : 'not used'),
     'Games: ' + (gamesPlayed.length ? gamesPlayed.map((g) => g.name + ' (ready in ' + (g.readyMs >= 0 ? (g.readyMs / 1000).toFixed(1) + ' s' : 'no word: shown after 15 s') + ', played ' + g.secs + ' s' + (g.hands ? ', hand finder lent: ' + g.hands + ' looks answered' : ', its own hand finder') + ')').join('; ') + ', run in a frame here, lent the camera, sound and motion' : 'none played'),

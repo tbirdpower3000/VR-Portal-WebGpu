@@ -42,6 +42,9 @@ pub extern "C" fn head_at(t: f64) -> i32 {
 }
 
 #[no_mangle]
+pub extern "C" fn head_reset() { unsafe { (*core::ptr::addr_of_mut!(HEAD)).reset() } }
+
+#[no_mangle]
 pub extern "C" fn head_rate() -> f64 { unsafe { (*core::ptr::addr_of!(HEAD)).rate_deg() } }
 
 #[no_mangle]
