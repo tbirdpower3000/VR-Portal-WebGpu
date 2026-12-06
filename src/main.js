@@ -8,7 +8,7 @@ import { makeLender } from './lend-hands.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -73,6 +73,7 @@ function drawStart() {
     if (m.skyCtl) skyCtl(m.skyCtl);
     if (m.camCtl) camCtl(m.camCtl);
     if (m.recenter) { recenters++; recenter(); }
+    if (m.go) { const to = new URL(m.go.url, VRP_BASE()).href; setTimeout(() => { if (running) stop(); location.assign(to); }, 350); } /* (a page that opens on its own: this one is left, as VR Portal's home does) */
     if (m.play && !playing()) host.play(new URL(m.play.url, VRP_BASE()).href, m.play.name);
     if (m.primed) { drawReady = true; drawPrimeMs = m.ms; gpuBench = m.bench; readyNote(); }
     if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.picking) stats.picking = s.picking; if (s.viewer) stats.viewer = s.viewer; stats.blocks = s.blocks; stats.aimed = s.aimed; stats.turnRate = s.turnRate; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);

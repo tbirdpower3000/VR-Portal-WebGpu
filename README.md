@@ -39,6 +39,7 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.18.0: the HVAC calculator's tile offers Open, which leaves for its own page, as in VR Portal.
 - 0.17.0: Recenter: pinch its tile and where you face becomes straight ahead, with a short note, as in VR Portal.
   The view no longer jumps past where you look when straight ahead is set afresh (also on coming back from a game).
 - 0.16.0: Blocks, VR Portal's building game, the last of its games: a table below eye level to build on, a block at

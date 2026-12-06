@@ -134,6 +134,13 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     ok('Recenter: where you face becomes straight ahead (the middle tile in front again), a note says so and goes by itself, and the view is not thrown', !!mid && aside !== mid && rc2.aimed === mid && rc1.windows.open === 'Straight ahead set' && !rc2.windows.open && rc1.turnRate < 20, { mid, aside, after: rc2.aimed, note: rc1.windows.open, turnRate: rc1.turnRate });
     await p.evaluate(() => window.__app.stop()); const rep = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)).find((l) => l.startsWith('Blocks:')) || '';
     ok('Blocks: the table goes with its window, and the report counts what was done', !shut.on && shut.count === 4 && /opened 1 times; 4 placed, 1 removed, 2 undone; 4 on the table/.test(rep), { on: shut.on, rep });
+    // a page that opens on its own (the HVAC calculator): its window offers Open, which leaves for that page
+    await p.route('**/hvac-tools/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>HVAC</title>the calculator' }));
+    await p.click('#go'); await p.evaluate(() => window.__app.look(0, 0)); await wait(1500);
+    await p.evaluate(() => window.__app.test({ open: 'HVAC' })); await wait(1200); const hw = (await S(p)).windows.open;
+    await p.evaluate(() => window.__app.test({ choose: 'page:open' }));
+    const went = await p.waitForURL(/hvac-tools\/calc\//, { timeout: 8000 }).then(() => true, () => false);
+    ok('a page that opens on its own (the HVAC calculator): its window offers Open, which leaves for that page', hw === 'HVAC calculator' && went, { window: hw, url: p.url().replace(base, '') });
     await ctx.close(); }
 
   ok('no error on any page', errs.length === 0, errs.slice(0, 3).join(' | ') || null);

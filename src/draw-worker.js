@@ -221,6 +221,7 @@ const blocksWin = () => { if (!blocks || !wins || wins.state.app !== 'Blocks') r
 function choose(id) {
   if (wins.state.app === 'Blocks' && blocks && id.startsWith('blk:')) { blocks.choose(id); blocksWin(); if (id === 'blk:clear') setTimeout(blocksWin, 3100); return; } /* ("Sure? Again" goes back after three seconds) */
   if (id.startsWith('opt:')) { chooseOpt(id); return; }
+  if (id === 'page:open') { const a = appObj(wins.state.app); if (a && a.url) { self.postMessage({ go: { url: a.url, name: a.name } }); wins.close(); } return; }
   if (id === 'game:play') { const a = appObj(wins.state.app); if (a && a.url) { self.postMessage({ play: { url: a.url, name: a.name } }); wins.close(); } return; } /* (the page opens it: a game's page needs a frame on the page) */
   if (wins.state.app === 'Bird tracker' && id.startsWith('sky:')) { chooseSky(id); return; }
   if (wins.state.app === '3D viewer' && id.startsWith('mod:')) { viewer.choose(id).then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); return; } /* (its words change with each choice: the window is made again where it is) */
@@ -254,7 +255,11 @@ function chooseOpt(id) { const name = wins.state.app, q = optsOf(appObj(name)).f
   const v = optNow(q), next = q.choices ? q.choices[(q.choices.findIndex((c) => c[0] === v) + 1) % q.choices.length][0] : !v;
   OPTS[q.key] = next; self.postMessage({ save: { [q.key]: next } });
   const app = gameApp(name); if (!wins.update(app)) wins.open(app, predicted, false, true); }
-function appFor(name) { if (isGame(name)) return gameApp(name); if (name === 'Blocks' && blocks) { blocks.open(); return blocks.app(); } if (name === '3D viewer' && viewer) { viewer.open().then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); /* (made again where it is: its words change once the model is open) */ return viewer.app(); } if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
+// A page of VR Portal's that cannot run inside a home (the HVAC calculator): as in VR Portal, its window offers Open,
+// which leaves this page for that one (the browser's Back comes back here)
+const isPage = (name) => { const a = appObj(name); return !!(a && a.kind === 'page' && !a.inside && a.url); };
+function pageApp(name) { const a = appObj(name); return { name: a.name, about: (a.about || '') + ' It opens as a page of its own, outside the viewer; the browser' + String.fromCharCode(8217) + 's Back button comes back here.', buttons: [{ id: 'page:open', label: 'Open', wide: true }] }; }
+function appFor(name) { if (isGame(name)) return gameApp(name); if (isPage(name)) return pageApp(name); if (name === 'Blocks' && blocks) { blocks.open(); return blocks.app(); } if (name === '3D viewer' && viewer) { viewer.open().then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); /* (made again where it is: its words change once the model is open) */ return viewer.app(); } if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
   const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
