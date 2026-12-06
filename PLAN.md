@@ -165,3 +165,14 @@ Decided along the way:
   plays; with none, its free film. Checked with a stand-in YouTube (quick set, four checks). Still to come: what plays
   next (VR Portal's chooser with the owner's YouTube key) and the wall of thumbnails; the screen does not yet follow a
   Recenter.
+- Video, the rest (0.23.0): VR Portal's own choosing of what plays next run in the drawing thread word for word
+  (src/vrportal/12-video-rec.js, its lines 25-151), with its saved profile and key; a video played to its end, or left
+  with Next or Less like this, teaches it, and the next plays. The wall (src/video-wall.js): VR Portal's three shelves,
+  six cards a page, YouTube's own pictures, drawn as a picture of its own (the windows carry words only), solid, at the
+  windows' distance so its smallest words are 2.4 degrees. VR Portal's 14 buttons, three to a row (windows can now lay
+  out 3 or 4 to a row: cols). Recenter brings the screen back in front. Measured on this PC with real YouTube: the view
+  came out at half its rate (38 a second) in about half the runs from the moment the players appeared; hiding them for
+  half a second clears it every time (a one-picture blink does not), so it is done once as they appear, and again if
+  the view runs well under its best; then 75 a second, 6 runs of 6. The pause as a video starts: 107 ms in most runs
+  (VR Portal on the same PC: 147-160). Without the lens fitting the screen is placed through the eye cameras themselves.
+  Not tried: the iPhone's strip (Edge), the phone.

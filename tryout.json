@@ -78,6 +78,12 @@
    "thing": "Paint (0.22.0)",
    "how": "Pinch the Paint tile; pinch and turn your head to draw; Brush: hand on the strip to draw with your hand",
    "look": "does the line follow where you look (or your hand); do Undo and Clear work"
+  },
+  {
+   "id": "video",
+   "thing": "Video (0.23.0)",
+   "how": "Pinch the Video tile; pick a card on the wall; Sound on; turn your head; look down at the buttons",
+   "look": "does the picture sit still in the room and look sharp; is the view smooth while it plays; can the wall's words and the buttons be read; on the iPhone, is there a black strip at the picture's left (Edge moves it off)"
   }
  ]
 }

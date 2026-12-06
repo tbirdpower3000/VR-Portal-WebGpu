@@ -17,7 +17,7 @@ export function makeRoom(THREE, scene, cam, saved, onSave) {
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ptex, transparent: true, depthTest: false, depthWrite: false })); plan.visible = false; plan.renderOrder = 15; scene.add(plan);
   const drawPlan = () => {
     const P = R.pts, c = 128, far = Math.max(1.5, ...P.map((q) => q.d)), k = 104 / far;
-    px.clearRect(0, 0, 256, 256); px.fillStyle = 'rgba(20,26,36,0.95)'; px.fillRect(0, 0, 256, 256);
+    px.clearRect(0, 0, 256, 256); px.fillStyle = '#141a24'; px.fillRect(0, 0, 256, 256);
     px.strokeStyle = 'rgba(233,238,245,0.35)'; px.lineWidth = 2; px.strokeRect(8, 8, 240, 240);
     px.fillStyle = '#7fc8ff'; px.beginPath(); px.arc(c, c, 6, 0, 7); px.fill();
     if (P.length) { px.strokeStyle = '#ffd88a'; px.lineWidth = 3; px.beginPath(); P.forEach((q, i) => { const x = c + q.x * k, y = c + q.z * k; if (i) px.lineTo(x, y); else px.moveTo(x, y); }); if (P.length > 2) px.closePath(); px.stroke();

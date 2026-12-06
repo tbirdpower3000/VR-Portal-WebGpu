@@ -1,16 +1,19 @@
 // Video, the page's side: two YouTube players, one over each eye, laid over the view and moved at every picture to where
-// the drawing thread says the screen falls in that eye (src/video.js). YouTube plays only as a page of its own in a frame,
-// so it cannot be drawn into the 3D picture; VR Portal's home does the same (its 12-video.js). What plays is VR Portal's
-// own saved link (vrHomeVideo, pasted on its start page): a video, or a playlist; with none, a free film (Big Buck Bunny,
-// from the Blender Foundation), as VR Portal does. The players start without sound (a phone will not let a page start
-// sound by itself); Sound on asks for it. The second player is kept within a third of a second of the first.
-// makeVideoPage({ layer, link, onState }) -> { open(half), close(), place(spots), ctl(name), resize(half), on }
-//   layer: an element over the canvas, the canvas's own size and turn; onState(state): what the window says, now and then
+// the drawing thread says the screen falls in that eye (src/video.js chooses what plays and works out where). YouTube
+// plays only as a page of its own in a frame, so it cannot be drawn into the 3D picture; VR Portal's home does the same
+// (its 12-video.js), and this does what it does with the players:
+//   - each kept to its own eye's half; three picture sizes (standard, high, top); the second kept with the first, by
+//     running it a quarter faster or slower until they agree, and by a jump when more than 0.6 s apart;
+//   - the sound from the first only (two would echo); both start silent (a phone lets a video start by itself only so);
+//   - Sharpen: a small sharpening filter the browser runs over each player as it draws it (the video's own pixels cannot
+//     be read: it is another site's);
+//   - Edge: on an iPhone held sideways YouTube's player leaves an empty strip at its left as wide as the screen's margin,
+//     though it is nowhere near the margin; so each player is made that much wider and slid that much to the left, and
+//     the strip falls outside the screen. Edge adds to it, in the player's own points, until the strip is gone.
+// A pasted playlist's videos are read from a small player out of sight (no key needed) for the wall's cards.
+// makeVideoPage({ layer, onState, onEvent }) -> { open(o), close(), load(id), place(spots), ctl(name), set(o), readList(id), on }
 
-const FIRST = 'aqz-KE-bpKQ'; // (VR Portal's own first video: Big Buck Bunny, a free film)
-const PW = 854, PH = 480;    // (each player's own size in points: VR Portal's "high"; it is scaled onto the screen)
-export const vidId = (text) => { const t = String(text || '').trim(), m = /(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/.exec(t); return m ? m[1] : /^[\w-]{11}$/.test(t) ? t : ''; }; /* (VR Portal's, word for word in effect) */
-export const vidList = (text) => { const m = /[?&]list=([\w-]{10,})/.exec(String(text || '')); return m ? m[1] : ''; };
+const QUAL = [[480, 270], [854, 480], [1280, 720]], SHARP = 'vidSharp';
 
 function withYT() {
   if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
@@ -22,40 +25,62 @@ function withYT() {
 }
 
 export function makeVideoPage(o) {
-  const V = { on: false, players: [], holds: [], ready: 0, playing: false, sound: false, title: '', err: '', half: 0.56, timer: 0, opened: 0 };
-  const tell = () => { const a = V.players[0]; let t = 0, d = 0; try { if (a && a.getCurrentTime) { t = a.getCurrentTime() || 0; d = a.getDuration() || 0; } } catch (e) {}
-    o.onState({ ready: V.ready, playing: V.playing, sound: V.sound, title: V.title, err: V.err, t, d, link: !!(vidId(o.link()) || vidList(o.link())) }); };
+  const V = { relaid: 0, on: false, players: [], eyes: [], ready: 0, playing: false, sound: false, title: '', err: '', timer: 0, sync: 0, q: 1, sharp: false, edge: 0, notch: 0, id: '', list: '', jumps: 0, opened: 0 };
+  const P = () => QUAL[V.q];
+  const tell = () => { const a = V.players[0]; let t = 0, d = 0, id = V.id; try { if (a && a.getCurrentTime) { t = a.getCurrentTime() || 0; d = a.getDuration() || 0; const vd = a.getVideoData && a.getVideoData(); if (vd && vd.video_id) id = vd.video_id; } } catch (e) {}
+    o.onState({ ready: V.ready, playing: V.playing, sound: V.sound, title: V.title, err: V.err, t, d }); };
+  // the screen's margin an iPhone keeps clear on its left, which YouTube's player copies inside its frame
+  const notch = () => { if (typeof window.__notch === 'number') return window.__notch; if (!V.probe) { V.probe = document.createElement('div'); V.probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left)'; document.body.appendChild(V.probe); } return Math.max(0, Math.round(parseFloat(getComputedStyle(V.probe).paddingLeft) || 0)); };
+  const fitFrames = () => { V.notch = notch(); const n = V.notch + (V.edge || 0), [w, h] = P();
+    V.players.forEach((p) => { try { const f = p.getIframe && p.getIframe(); if (!f) return; f.style.display = 'block'; f.style.maxWidth = 'none'; f.style.width = w + n + 'px'; f.style.height = h + 'px'; f.style.marginLeft = -n + 'px'; } catch (e) {} }); };
+  const sharpen = () => { if (!document.getElementById(SHARP)) { const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; d.innerHTML = '<svg width="0" height="0"><filter id="' + SHARP + '" x="0" y="0" width="100%" height="100%"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.5 0 -0.5 3 -0.5 0 -0.5 0"/></filter></svg>'; document.body.appendChild(d); }
+    V.eyes.forEach((E) => { E.hold.style.filter = V.sharp ? 'url(#' + SHARP + ') contrast(1.04) saturate(1.06)' : ''; }); };
+  const make = (YT, at) => {
+    V.eyes.forEach((E, i) => {
+      const pv = { autoplay: 1, mute: 1, playsinline: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0 }; if (V.list) { pv.listType = 'playlist'; pv.list = V.list; } if (at) pv.start = Math.floor(at);
+      const [w, h] = P();
+      const p = new YT.Player(E.slot, { width: w, height: h, videoId: V.id || undefined, playerVars: pv, events: {
+        onReady: () => { V.ready++; if (V.ready === 2) setTimeout(api.relayer, 300); /* (once both are showing: see relayer) */ try { p.mute(); p.playVideo(); } catch (e) {} fitFrames(); if (i === 0) { try { const d = p.getVideoData && p.getVideoData(); V.title = (d && d.title) || ''; } catch (e) {} } tell(); },
+        onStateChange: (e) => { if (i !== 0) return; V.playing = e.data === 1; try { const d = p.getVideoData && p.getVideoData(); if (d && d.title) V.title = d.title; } catch (x) {}
+          if (e.data === 0) o.onEvent({ ended: true, frac: 1 }); /* (played to its end: what plays next is chosen in the drawing thread) */ tell(); },
+        onError: (e) => { V.err = 'YouTube would not play this video (' + e.data + ').'; tell(); } } });
+      V.players.push(p);
+    });
+    // the second player kept with the first (as VR Portal's): a quarter faster or slower until they agree; a jump past 0.6 s
+    clearInterval(V.sync); V.sync = setInterval(() => { const [a, b] = V.players; if (!a || !b || !a.getCurrentTime || !b.getCurrentTime || V.ready < 2) return;
+      try { const st = a.getPlayerState(), sB = b.getPlayerState(), rate = (r) => { if (b.getPlaybackRate && b.getPlaybackRate() !== r) b.setPlaybackRate(r); };
+        if (st === 1) { if (sB !== 1) b.playVideo(); const d = a.getCurrentTime() - b.getCurrentTime(); if (Math.abs(d) > 0.6) { b.seekTo(a.getCurrentTime() + 0.05, true); rate(1); V.jumps++; } else if (Math.abs(d) > 0.06) rate(d > 0 ? 1.25 : 0.75); else rate(1); }
+        else if (st === 2 && sB === 1) b.pauseVideo(); } catch (e) {} }, 250);
+    clearInterval(V.timer); V.timer = setInterval(tell, 1000);
+  };
+  const build = async (at) => {
+    for (let i = 0; i < 2; i++) { const eye = document.createElement('div'), hold = document.createElement('div'), slot = document.createElement('div'), [w, h] = P();
+      eye.style.cssText = 'position:absolute;top:0;bottom:0;width:50%;overflow:hidden;left:' + (i ? '50%' : '0'); /* (each player kept to its own eye's half) */
+      hold.style.cssText = 'position:absolute;left:0;top:0;width:' + w + 'px;height:' + h + 'px;transform-origin:50% 50%;visibility:hidden;background:#000;border-radius:6px;overflow:hidden;pointer-events:none;will-change:transform';
+      hold.appendChild(slot); eye.appendChild(hold); o.layer.appendChild(eye); V.eyes.push({ eye, hold, slot }); }
+    sharpen(); tell();
+    let YT; try { YT = await withYT(); } catch (e) { V.err = 'The video could not start: ' + e.message + '.'; tell(); return; }
+    if (V.on) make(YT, at);
+  };
+  const unbuild = () => { clearInterval(V.timer); clearInterval(V.sync); V.players.forEach((p) => { try { p.destroy(); } catch (e) {} }); V.eyes.forEach((E) => E.eye.remove()); V.players = []; V.eyes = []; V.ready = 0; V.playing = false; };
   const api = {
     get on() { return V.on; }, state: V,
-    async open(half) {
-      if (V.on) return; V.on = true; V.opened++; V.err = ''; V.ready = 0; V.playing = false; V.sound = false; V.title = ''; if (half) V.half = half;
-      const link = o.link(), list = vidList(link), id = vidId(link) || (list ? '' : FIRST);
-      for (let i = 0; i < 2; i++) { const eye = document.createElement('div'), hold = document.createElement('div'), slot = document.createElement('div');
-        eye.style.cssText = 'position:absolute;top:0;bottom:0;width:50%;overflow:hidden;left:' + (i ? '50%' : '0'); /* (each player kept to its own eye's half) */
-        hold.style.cssText = 'position:absolute;left:0;top:0;width:' + PW + 'px;height:' + PH + 'px;transform-origin:50% 50%;visibility:hidden;background:#000;border-radius:6px;overflow:hidden;pointer-events:none;will-change:transform';
-        hold.appendChild(slot); eye.appendChild(hold); o.layer.appendChild(eye); V.holds.push({ eye, hold, slot }); }
-      tell();
-      let YT; try { YT = await withYT(); } catch (e) { V.err = 'The video could not start: ' + e.message + '.'; tell(); return; }
-      if (!V.on) return;
-      V.holds.forEach((H, i) => {
-        const pv = { autoplay: 1, mute: 1, playsinline: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1 }; if (list) { pv.listType = 'playlist'; pv.list = list; }
-        const p = new YT.Player(H.slot, { width: PW, height: PH, videoId: id || undefined, playerVars: pv, events: {
-          onReady: () => { V.ready++; try { p.mute(); p.playVideo(); } catch (e) {} if (i === 0) { try { const d = p.getVideoData && p.getVideoData(); V.title = (d && d.title) || ''; } catch (e) {} } tell(); },
-          onStateChange: (e) => { if (i === 0) { V.playing = e.data === 1; try { const d = p.getVideoData && p.getVideoData(); if (d && d.title) V.title = d.title; } catch (x) {} tell(); } },
-          onError: (e) => { V.err = 'YouTube would not play this video (' + e.data + ').'; tell(); } } });
-        V.players.push(p);
-      });
-      // the second player kept with the first, and the window told how far through it is
-      V.timer = setInterval(() => { const [a, b] = V.players; try { if (a && b && a.getCurrentTime && b.getCurrentTime && Math.abs(a.getCurrentTime() - b.getCurrentTime()) > 0.33) b.seekTo(a.getCurrentTime(), true); } catch (e) {} tell(); }, 1000);
+    // o: { id, list, at (seconds), half, q, sharp, edge }
+    open(a) { if (V.on) return; V.on = true; V.opened++; V.err = ''; V.title = ''; V.sound = false; V.id = a.id || ''; V.list = a.list || ''; V.q = a.q == null ? 1 : a.q; V.sharp = !!a.sharp; V.edge = a.edge || 0; build(a.at || 0); },
+    close() { if (!V.on) return; V.on = false; unbuild(); },
+    load(id) { V.id = id; V.title = ''; V.players.forEach((p) => { try { p.loadVideoById(id); } catch (e) {} }); tell(); },
+    // a change of picture size, sharpening or edge (a new picture size makes the players again, where the video was)
+    set(a) {
+      if (a.sharp != null) { V.sharp = !!a.sharp; sharpen(); }
+      if (a.edge != null) { V.edge = a.edge; fitFrames(); }
+      if (a.q != null && a.q !== V.q && V.on) { let t = 0; try { t = V.players[0].getCurrentTime() || 0; const vd = V.players[0].getVideoData(); if (vd && vd.video_id) V.id = vd.video_id; } catch (e) {} unbuild(); V.q = a.q; V.list = ''; build(t); }
     },
-    close() { if (!V.on) return; V.on = false; clearInterval(V.timer); V.players.forEach((p) => { try { p.destroy(); } catch (e) {} }); V.holds.forEach((H) => H.eye.remove()); V.players = []; V.holds = []; V.ready = 0; V.playing = false; },
-    resize(half) { V.half = half; },
     // where each eye's player goes: its middle, its width in the canvas's points, its tilt (from the drawing thread)
     place(spots) {
-      if (!V.on || !spots) return;
-      V.holds.forEach((H, i) => { const s = spots[i], show = !!(s && s.show) && V.ready > i, vis = show ? 'visible' : 'hidden';
-        if (H.hold.style.visibility !== vis) H.hold.style.visibility = vis;
-        if (show) H.hold.style.transform = 'translate(' + (s.x - (i ? H.eye.offsetWidth : 0) - PW / 2).toFixed(1) + 'px,' + (s.y - PH / 2).toFixed(1) + 'px) rotate(' + s.roll + 'rad) scale(' + (s.w / PW).toFixed(4) + ')'; });
+      if (!V.on || !spots) return; const [w, h] = P();
+      V.eyes.forEach((E, i) => { const s = spots[i], show = !!(s && s.show) && V.ready > i, vis = show ? 'visible' : 'hidden';
+        if (E.hold.style.visibility !== vis) E.hold.style.visibility = vis;
+        if (show) E.hold.style.transform = 'translate(' + (s.x - (i ? E.eye.offsetWidth : 0) - w / 2).toFixed(1) + 'px,' + (s.y - h / 2).toFixed(1) + 'px) rotate(' + s.roll + 'rad) scale(' + (s.w / w).toFixed(4) + ')'; });
     },
     ctl(name) {
       const a = V.players[0]; if (!a || !a.playVideo) return;
@@ -64,9 +89,28 @@ export function makeVideoPage(o) {
       else if (name === 'back') { const t = Math.max(0, a.getCurrentTime() - 10); all((p) => p.seekTo(t, true)); }
       else if (name === 'fwd') { const t = a.getCurrentTime() + 10; all((p) => p.seekTo(t, true)); }
       else if (name === 'sound') { V.sound = !V.sound; if (V.sound) { try { a.unMute(); a.setVolume(100); a.playVideo(); } catch (e) {} } else { try { a.mute(); } catch (e) {} } } /* (the sound from the first player only: two would echo) */
-      else if (name === 'next') { if (vidList(o.link())) all((p) => p.nextVideo()); else all((p) => p.seekTo(0, true)); }
+      else if (name === 'next') all((p) => p.nextVideo());
+      else if (name === 'prev') all((p) => p.previousVideo());
+      else if (name === 'restart') all((p) => p.seekTo(0, true));
       tell();
     },
+    // a pasted playlist's videos, read from a small player out of sight, cued and not played (VR Portal's fetchList)
+    readList(listId) {
+      if (!listId || V.listBusy) return; V.listBusy = true;
+      const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-4000px;top:0;width:200px;height:113px;overflow:hidden;visibility:hidden;pointer-events:none';
+      const slot = document.createElement('div'); box.appendChild(slot); document.body.appendChild(box);
+      let pl = null, tries = 0; const end = (ids) => { V.listBusy = false; try { if (pl && pl.destroy) pl.destroy(); } catch (e) {} box.remove(); if (ids) o.onEvent({ list: listId, ids }); };
+      withYT().then((YT) => { pl = new YT.Player(slot, { width: 200, height: 113, playerVars: { listType: 'playlist', list: listId, playsinline: 1, mute: 1, autoplay: 0 }, events: {
+        onReady() { const poll = setInterval(() => { let ids = null; try { ids = pl.getPlaylist && pl.getPlaylist(); } catch (e) {} if (ids && ids.length) { clearInterval(poll); end(ids.slice()); } else if (++tries > 24) { clearInterval(poll); end(null); } }, 300); },
+        onError() { end(null); } } }); }, () => end(null));
+    },
+    // The players' layers set up afresh: hidden for half a second and shown again. On a desktop (6 Dec 2026) the view came
+    // out at half its pictures a second, in about half the runs, from the moment the two players appeared (75 a second, or
+    // 38); measured: hiding them for one picture did not bring it back (45), hiding them for half a second did, every time
+    // (75, four runs of four), and it stayed. So it is done once, just after both appear, and again whenever the view is
+    // found running well under its best while a video plays (the page watches, from its report).
+    relayer() { if (!V.on || V.hiding) return; V.relaid++; V.hiding = true; o.layer.style.display = 'none'; setTimeout(() => { o.layer.style.display = ''; V.hiding = false; }, 500); },
+    stats() { return { jumps: V.jumps, notch: V.notch, relaid: V.relaid }; },
   };
   return api;
 }

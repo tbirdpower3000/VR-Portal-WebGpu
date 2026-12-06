@@ -16,8 +16,8 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const { root, serve, browser, ok, done, wait } = require('./lib.cjs');
 // a stand-in for YouTube's player (its page cannot be fetched here): a striped picture with the calls Video makes
 const FAKE_YT = `window.YT = { Player: function (el, o) { const self = this, d = document.createElement('div'); d.style.cssText = 'width:' + o.width + 'px;height:' + o.height + 'px;background:repeating-linear-gradient(90deg,#d33 0 80px,#fc3 80px 160px);display:flex;align-items:center;justify-content:center;font:700 60px sans-serif;color:#fff'; d.textContent = 'VIDEO'; el.replaceWith(d);
-  let t = 0, playing = false, muted = true; window.__yt = window.__yt || []; window.__yt.push(self);
-  Object.assign(self, { playVideo() { playing = true; o.events.onStateChange && o.events.onStateChange({ data: 1 }); }, pauseVideo() { playing = false; o.events.onStateChange && o.events.onStateChange({ data: 2 }); }, mute() { muted = true; }, unMute() { muted = false; }, isMuted() { return muted; }, setVolume() {}, seekTo(s) { t = s; }, getCurrentTime() { return t; }, getDuration() { return 596; }, getVideoData() { return { title: 'A stand-in video' }; }, nextVideo() {}, destroy() { d.remove(); }, getIframe() { return d; } });
+  let t = 0, playing = false, muted = true, vid = o.videoId || ''; window.__yt = window.__yt || []; window.__yt.push(self); window.__ytLoads = window.__ytLoads || [];
+  Object.assign(self, { playVideo() { playing = true; o.events.onStateChange && o.events.onStateChange({ data: 1 }); }, pauseVideo() { playing = false; o.events.onStateChange && o.events.onStateChange({ data: 2 }); }, mute() { muted = true; }, unMute() { muted = false; }, isMuted() { return muted; }, setVolume() {}, seekTo(s) { t = s; }, getCurrentTime() { return t; }, getDuration() { return 596; }, getVideoData() { return { title: 'A stand-in video', video_id: vid }; }, nextVideo() {}, previousVideo() {}, loadVideoById(id) { vid = id; t = 0; window.__ytLoads.push(id); }, getPlayerState() { return playing ? 1 : 2; }, getPlaybackRate() { return 1; }, setPlaybackRate() {}, getPlaylist() { return null; }, end() { o.events.onStateChange && o.events.onStateChange({ data: 0 }); }, destroy() { d.remove(); }, getIframe() { return d; } });
   setInterval(() => { if (playing) t += 0.25; }, 250); setTimeout(() => o.events.onReady && o.events.onReady({ target: self }), 300); } }; setTimeout(() => window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady(), 50);`;
 const t0 = Date.now(), CI = !!process.env.CI, PIC_MIN = CI ? 5 : 30; /* (pictures a second at least: software drawing on GitHub is slow) */
 
@@ -110,8 +110,9 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
 
   // ---- 4. Blocks ----
   { const ctx = await b.newContext({ viewport: { width: 852, height: 393 }, permissions: ['camera'] }), p = await ctx.newPage(); watch(p);
-    await p.route('**/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_YT })); /* (a stand-in for YouTube, as VR Portal's own checks have) */
-    await p.addInitScript(() => { localStorage.removeItem('vrBlocks'); localStorage.setItem('vrHomeRest', 'false'); }); /* (no resting: the ring passes over tiles here) */
+    await p.route('**/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_YT }));
+    await ctx.route('**/i.ytimg.com/**', (r) => r.fulfill({ contentType: 'image/jpeg', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAkCAIAAAC2bqvFAAAAU0lEQVR4nO3PUQkAIBTAwBfC2IY1giH8OITBAtzm7PV1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1owWMXJrwQ00IHE9YAAAAASUVORK5CYII=', 'base64') })); /* (YouTube's small pictures: a plain orange one here) */ /* (a stand-in for YouTube, as VR Portal's own checks have) */
+    await p.addInitScript(() => { localStorage.setItem('vrHomeTaste', JSON.stringify({ ch: { c1: { name: 'A stand-in channel', follow: true } }, words: {}, seen: [], pool: [{ id: 'aaaaaaaaaaa', ch: 'c1', chName: 'A stand-in channel', title: 'The first stand-in video', at: '2026-12-01T00:00:00Z' }, { id: 'bbbbbbbbbbb', ch: 'c1', chName: 'A stand-in channel', title: 'The second stand-in video', at: '2026-12-02T00:00:00Z' }], fetched: {} })); localStorage.removeItem('vrHomeVideo'); /* (Video: a profile with two videos lined up, as VR Portal keeps it) */ localStorage.removeItem('vrBlocks'); localStorage.setItem('vrHomeRest', 'false'); }); /* (no resting: the ring passes over tiles here) */
     await p.goto(base + '/?auto=1&fakehand=1'); await p.waitForFunction(() => window.__app && window.__app.ready(), null, { timeout: 90000 });
     await p.click('#go'); await p.evaluate(() => { window.__app.handOff(); window.__app.look(0, 0); }); await wait(4000);
     const w0 = (await S(p)).worst; await p.evaluate(() => window.__app.test({ open: 'Blocks' })); await wait(2200); const w1 = (await S(p)).worst;
@@ -139,11 +140,15 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.evaluate(() => window.__app.look(60, 0)); await wait(1500); const aside = (await S(p)).aimed;
     await p.evaluate(() => window.__app.test({ recenter: true })); await wait(1100); const rc1 = await S(p); await wait(2500); const rc2 = await S(p); /* (the note stands in front for 1.8 s, and the numbers come once a second) */
     ok('Recenter: where you face becomes straight ahead (the middle tile in front again), a note says so and goes by itself, and the view is not thrown', !!mid && aside !== mid && rc2.aimed === mid && rc1.windows.open === 'Straight ahead set' && !rc2.windows.open && rc1.turnRate < 20, { mid, aside, after: rc2.aimed, note: rc1.windows.open, turnRate: rc1.turnRate });
-    // Video: a player over each eye (YouTube's, here a stand-in), on the screen above its window; it moves the right way
-    // as the head turns; Pause and Play; Sound on gives sound from the first player only (two would echo); closing takes them away
+    // Video: its tile opens the wall of videos (VR Portal's shelves, from the profile); a card plays it on the screen: a
+    // player over each eye (YouTube's, here a stand-in), above its window; it moves the right way as the head turns;
+    // Pause and Play; Sound on from the first player only (two would echo); played to its end, the next is chosen by
+    // VR Portal's rule; Recenter brings the screen back in front; closing the screen goes back to the wall
     await p.evaluate(() => { window.__app.test({ close: true }); window.__app.look(0, 0); }); await wait(600);
-    await p.evaluate(() => window.__app.test({ open: 'Video' })); await p.waitForFunction(() => window.__app.stats.video && window.__app.stats.video.ready >= 2, null, { timeout: 15000 }).catch(() => {});
-    await wait(800);
+    await p.evaluate(() => window.__app.test({ open: 'Video' })); await wait(1300); const wl = (await S(p)).wall;
+    ok('Video: its tile opens the wall of videos, its Up next shelf from the profile (two lined up), each card with its picture', !!wl && wl.on && wl.cards === 2 && wl.thumbs === 2, wl);
+    await p.evaluate(() => window.__app.test({ wall: 'card0' })); await p.waitForFunction(() => window.__app.stats.video && window.__app.stats.video.ready >= 2, null, { timeout: 15000 }).catch(() => {});
+    await wait(1600); /* (the players are hidden for half a second just after they appear: see video-page.js, relayer) */
     const lay = () => p.evaluate(() => [...document.querySelectorAll('#vidLayer > div')].map((e) => { const h = e.firstChild.getBoundingClientRect(), b = e.getBoundingClientRect(); return { vis: e.firstChild.style.visibility, cx: (h.left + h.right) / 2 - b.left, cy: (h.top + h.bottom) / 2, w: h.width, eyeW: b.width, H: innerHeight }; }));
     const v0 = await lay(); await p.evaluate(() => window.__app.look(10, 0)); await wait(700); const v1 = await lay(); await p.evaluate(() => window.__app.look(0, 0)); await wait(500);
     ok('Video: a player over each eye, on the screen, above the middle of the view, kept to its own eye', v0.length === 2 && v0.every((e) => e.vis === 'visible' && e.cx > 0 && e.cx < e.eyeW && e.cy < e.H / 2 && e.w > 50), v0);
@@ -152,9 +157,15 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.evaluate(() => window.__app.test({ choose: 'vid:play' })); await wait(1300); const paused = (await S(p)).video;
     await p.evaluate(() => window.__app.test({ choose: 'vid:play' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'vid:sound' })); await wait(1300); const playing = (await S(p)).video, mutes = await yt();
     ok('Video: Pause and Play; Sound on gives sound from the first player only', paused.playing === false && playing.playing === true && playing.sound === true && mutes.length === 2 && !mutes[0].muted && mutes[1].muted, { paused: paused.playing, playing: playing.playing, mutes });
+    const first = (await S(p)).video.id; await p.evaluate(() => window.__yt[window.__yt.length - 2].end()); await wait(1300); const nx = (await S(p)).video, loads = await p.evaluate(() => window.__ytLoads);
+    ok('Video: played to its end, the next is chosen by VR Portal’s rule and loaded in both players', nx.advanced === 1 && nx.id !== first && loads.length === 2 && loads[0] === nx.id && loads[1] === nx.id, { first, next: nx.id, loads });
+    await p.evaluate(() => window.__app.look(40, 0)); await wait(500); await p.evaluate(() => window.__app.test({ recenter: true })); await wait(2500); const rc = await lay();
+    ok('Video: after a Recenter the screen is back in front, its players in both eyes', rc.length === 2 && rc.every((e) => e.vis === 'visible' && Math.abs(e.cx - e.eyeW / 2) < e.eyeW * 0.25), rc.map((e) => Math.round(e.cx - e.eyeW / 2)));
+    await p.evaluate(() => window.__app.look(0, 0)); await wait(400);
     await p.evaluate(() => window.__app.test({ close: true })); await wait(1300);
-    const gone = await p.evaluate(() => document.querySelectorAll('#vidLayer > div').length);
-    ok('Video: closing its window takes the players away', gone === 0 && !(await S(p)).video.on, gone);
+    const gone = await p.evaluate(() => document.querySelectorAll('#vidLayer > div').length), back = (await S(p)).wall;
+    ok('Video: closing the screen takes the players away and goes back to the wall', gone === 0 && !(await S(p)).video.on && back.on, { players: gone, wall: back.on });
+    await p.evaluate(() => window.__app.test({ close: true })); await wait(500);
     // Try-out: this rebuild's list, one thing at a time; an answer is kept and goes out in the report's line
     await p.evaluate(() => window.__app.test({ open: 'Try-out' })); await wait(1500);
     await p.evaluate(() => window.__app.test({ choose: 'try:keep' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:skip' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:remove' })); await wait(1300);

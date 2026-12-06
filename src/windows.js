@@ -54,7 +54,9 @@ export function makeWindows(THREE, font, scene) {
     const btnW = deg(11), btnH = deg(4.4), gap = deg(2.0), half = (inner - gap * 0.6) / 2;
     // the choices, laid out in rows from the top: [ { b, x, w, row } ]
     const laid = []; let row = 0, col = 0;
-    for (const b of app.buttons || []) { if (b.wide) { if (col) { row++; col = 0; } laid.push({ b, x: 0, w: inner, row }); row++; continue; } laid.push({ b, x: col ? (half + gap * 0.6) / 2 : -(half + gap * 0.6) / 2, w: half, row }); if (col) { row++; col = 0; } else col = 1; }
+    // (app.cols: three or four to a row for a window with many buttons, as VR Portal's Video window has; two otherwise)
+    const cols = Math.max(2, Math.min(4, app.cols || 2)), cw = (inner - gap * 0.6 * (cols - 1)) / cols;
+    for (const b of app.buttons || []) { if (b.wide) { if (col) { row++; col = 0; } laid.push({ b, x: 0, w: inner, row }); row++; continue; } laid.push({ b, x: -inner / 2 + cw / 2 + col * (cw + gap * 0.6), w: cw, row }); col++; if (col === cols) { row++; col = 0; } }
     const rows = row + (col ? 1 : 0), choicesH = rows ? rows * btnH + (rows - 1) * gap * 0.5 + gap : 0;
     const H = pad + title.userData.height + gap + body.userData.height + gap * 1.4 + choicesH + btnH + pad;
     win = new THREE.Group();
