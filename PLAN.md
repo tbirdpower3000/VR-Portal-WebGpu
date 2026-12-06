@@ -149,5 +149,5 @@ Decided along the way:
   PC's graphics card every step held 75 a second (the screen's own rate), none late, worst gap 14 ms.
 - Room measure (0.21.0): VR Portal's (written in its home page, so its working is brought over into src/room.js),
   kept under vrRoom. A pinch on nothing marks a corner where the ring is, if it is 4 degrees or more below level; the
-  distance is the eye height over the tangent of the angle down. Not here yet: the plan from above in the window, and
-  VR Portal's floor drawn from the marks (09-floor.js).
+  distance is the eye height over the tangent of the angle down. The plan from above stands beside the window
+  (0.21.1). Not here yet: VR Portal's floor drawn from the marks (09-floor.js).

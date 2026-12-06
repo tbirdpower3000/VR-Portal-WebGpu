@@ -39,6 +39,7 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.21.1: Room measure's plan seen from above, beside its window, as in VR Portal.
 - 0.21.0: Room measure, as in VR Portal: look at the foot of a corner and pinch; gold posts stand at the marks, and
   the window gives the corners' distances, the walls and the floor's area. The marks are shared with VR Portal.
 - 0.20.0: Self-test, as in VR Portal: a bot goes through the home, each scene, the 3D viewer and Blocks, and

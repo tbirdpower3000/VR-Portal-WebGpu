@@ -72,7 +72,7 @@ function pickNow(how) {
   else if (blocks && blocks.state.hover) { blocks.act(); blocksWin(); } /* (the ring on the table: a block put down, or taken away) */
   else if (room && room.on && aimed < 0) { room.mark(); roomWin(); } /* (Room measure: a pinch on nothing marks a corner where the ring is, as in VR Portal) */
   else if (aimed >= 0 && tiles.children[aimed].userData.name === 'Recenter') { picks++; pickName = 'Recenter'; pickAt = performance.now(); recenterNow(); } /* (no window of its own, as in VR Portal: straight ahead set, and a note says so) */
-  else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (viewer && pickName !== '3D viewer') viewer.close(); if (blocks && pickName !== 'Blocks') blocks.close(); if (wins) { const app = appFor(pickName); wins.open(app, pickName === 'Blocks' && blocks && blocks.on ? blocks.where() : predicted); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
+  else if (aimed >= 0) { picks++; pickName = tiles.children[aimed].userData.name; pickAt = performance.now(); if (viewer && pickName !== '3D viewer') viewer.close(); if (blocks && pickName !== 'Blocks') blocks.close(); if (wins) { const app = appFor(pickName); wins.open(app, pickName === 'Blocks' && blocks && blocks.on ? blocks.where() : predicted); if (pickName === 'Room measure' && room) room.place(wins.current()); if (waterApi) waterApi.burst(aimed, wins.current(), performance.now()); } }
   else return false;
   pickedBy[how]++; armed = ''; fromT = 0; /* (after any pick nothing stays armed: in VR Portal the tiles step aside as a window opens, which forgets it; here they stay, so it is forgotten here) */ return true; /* (counted only when something was picked) */
 }
@@ -222,7 +222,7 @@ let noteT = 0;
 function recenterNow() { if (viewer) viewer.close(); if (blocks) blocks.close(); self.postMessage({ recenter: true });
   if (wins) { const p = Math.asin(Math.max(-1, Math.min(1, fwd.set(0, 0, -1).applyQuaternion(predicted).y))); wins.open({ name: 'Straight ahead set', about: 'Where you are facing now is straight ahead: the tiles are in front of you.' }, new THREE.Quaternion().setFromEuler(new THREE.Euler(p, 0, 0, 'YXZ'))); }
   clearTimeout(noteT); noteT = setTimeout(() => { if (wins && wins.state.app === 'Straight ahead set') wins.close(); }, 1800); }
-const roomWin = () => { if (!room || !wins || wins.state.app !== 'Room measure') return; const app = room.app(); if (!wins.update(app)) wins.open(app, wins.state.q || predicted, false, true); };
+const roomWin = () => { if (!room || !wins || wins.state.app !== 'Room measure') return; const app = room.app(); if (!wins.update(app)) wins.open(app, predicted, false, true); room.place(wins.current()); };
 const blocksWin = () => { if (!blocks || !wins || wins.state.app !== 'Blocks') return; const app = blocks.app(); if (!wins.update(app)) wins.open(app, blocks.where(), false, true); };
 function choose(id) {
   if (wins.state.app === 'Blocks' && blocks && id.startsWith('blk:')) { blocks.choose(id); blocksWin(); if (id === 'blk:clear') setTimeout(blocksWin, 3100); return; } /* ("Sure? Again" goes back after three seconds) */
@@ -388,7 +388,7 @@ self.onmessage = async (e) => {
   if (m.head) { head.set(m.head[0], m.head[1], m.head[2], m.head[3]); if (core) core.head_push(m.t, m.head[0], m.head[1], m.head[2], m.head[3]); }
   if (m.frame) { if (back) setPicture(m.frame); else if (m.frame.close) m.frame.close(); } /* (a picture that came before the room was built is let go at once) */
   if (m.lens) { Object.assign(lens, m.lens); lens.key = ''; }
-  if (m.test && wins) { if (m.test.open) { const app = appFor(m.test.open); wins.open(app, m.test.open === 'Blocks' && blocks && blocks.on ? blocks.where() : predicted); } /* (as a pick opens it) */ if (m.test.close) wins.close(); if (m.test.recenter) recenterNow(); if (m.test.selftestFast && selftest) selftest.state.fast = true; if (m.test.choose) choose(m.test.choose);
+  if (m.test && wins) { if (m.test.open) { const app = appFor(m.test.open); wins.open(app, m.test.open === 'Blocks' && blocks && blocks.on ? blocks.where() : predicted); if (m.test.open === 'Room measure' && room) room.place(wins.current()); } /* (as a pick opens it) */ if (m.test.close) wins.close(); if (m.test.recenter) recenterNow(); if (m.test.selftestFast && selftest) selftest.state.fast = true; if (m.test.choose) choose(m.test.choose);
     if (m.test.tile != null && tilesApi) { if (m.test.style) { VREP.setStyle(m.test.style); tilesApi.draw(m.test.tile); } tilesApi.group.children[m.test.tile].material.map.image.convertToBlob().then((b) => b.arrayBuffer()).then((buf) => self.postMessage({ testTile: buf }, [buf])); } } /* (for the checks) */
   if (m.skyPort) { if (m.skyRes != null) sky.res = m.skyRes; m.skyPort.onmessage = (ev) => { const s = ev.data; skyMarks.set(s.sky, s.t); }; } /* (the sky tracker talks to this thread directly) */
   if (m.camState && !webcam) camPending = m.camState; /* (Start came before the room was built: kept for then) */
