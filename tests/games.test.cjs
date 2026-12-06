@@ -22,6 +22,7 @@ for (const [what, f] of [['VR Portal', path.join(VRP, 'v1', 'vr-engine.js')], ['
   const ctx = await b.newContext({ viewport: { width: 852, height: 393 }, permissions: ['camera'] }), p = await ctx.newPage();
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (c) => { if (c.type() === 'error' && !/favicon/i.test(c.text())) errs.push(c.text().slice(0, 200)); });
   await p.route('**/VR-Portal/v1/vr-engine.js', (r) => r.fulfill({ path: path.join(VRP, 'v1', 'vr-engine.js'), contentType: 'text/javascript' })); /* (this checkout's engine, as the game's own driver uses it) */
+  let ownFinder = 0; p.on('request', (q) => { if (/vision_bundle|hand_landmarker\.task/.test(q.url()) && q.frame() !== p.mainFrame()) ownFinder++; }); /* (a game loading a hand finder of its own) */
   await p.route('**/vision_bundle.mjs*', (r) => r.fulfill({ path: path.join(VRP, 'tests', 'fake-hands-v2.mjs'), contentType: 'text/javascript' })); /* (the game's own hand finder: VR Portal's stand-in) */
   await p.addInitScript(() => { window.__fake = { on: false, pinch: false }; });
   await p.goto(base + '/?auto=1&fakehand=1'); await p.waitForFunction(() => window.__app && window.__app.ready(), null, { timeout: 90000 });
@@ -51,6 +52,16 @@ for (const [what, f] of [['VR Portal', path.join(VRP, 'v1', 'vr-engine.js')], ['
       await p.evaluate(() => window.__app.look(0, 40)); const s3 = await S(); await wait(2500); const s4 = await S();
       ok('back home, the rebuild draws again, at least half as fast as before the game', s4.pictures - s3.pictures >= Math.max(5, rate / 2), { before: s3.pictures, after: s4.pictures, beforeTheGame: rate });
     } }
+  // ---- Zombie Siege, with the rebuild's hand finder lent: the stand-in hand back on ----
+  { await p.evaluate(() => window.__app.handOn()); const own0 = ownFinder; const { f } = await play();
+    if (f) { await wait(3000);
+      const z = await f.evaluate(() => ({ found: window.__zombie.S.handFound || 0, looks: window.__zombie.S.handLooks || 0, lent: !!(VRE.host && VRE.host.hands) }));
+      const l = await p.evaluate(() => window.__app.lent());
+      ok('the game is lent the rebuild\'s hand finder and sees the hand through it', z.lent && z.found > 5 && l.found > 5, { game: z, lent: l });
+      ok('the game loads no hand finder of its own', ownFinder === own0, { loads: ownFinder - own0 });
+      await f.evaluate(() => document.getElementById('leave').click()).catch(() => {}); await wait(1500); }
+    else ok('the game is lent the rebuild\'s hand finder and sees the hand through it', false, 'it did not start');
+    await p.evaluate(() => window.__app.handOff()); }
   // ---- Zombie Siege: home by the game's own Exit ----
   { const { f } = await play();
     if (f) { await f.evaluate(() => document.getElementById('leave').click()).catch(() => {}); await wait(1500); }
@@ -72,9 +83,17 @@ for (const [what, f] of [['VR Portal', path.join(VRP, 'v1', 'vr-engine.js')], ['
     ok(name + (down ? ': looking down comes home' : ': it turned looking down off, and holding the button comes home'), !back.host && back.frames === 0, back);
     await p.evaluate(() => window.__app.look(0, 40)); await wait(800);
   }
+  // ---- Zombie Siege with a gun for each hand: the two-hand finder lent, with its look for hands held apart ----
+  // (Fruit Slicer's "Both hands" would do as well, but Fruit Slicer brings back its saved blade only in the iPhone app)
+  { await p.evaluate(() => { localStorage.setItem('zombieVRBoth', 'true'); localStorage.setItem('zombieVRGuns', 'true'); window.__app.handOn(); }); const own0 = ownFinder;
+    const { f } = await play(); if (f) await wait(3000);
+    const z = f ? await f.evaluate(() => { const H = VRE.host && VRE.host.hands2; return { lentTwo: !!(H && H.lookApart), apartLooks: H && H.apart ? H.apart.looks : 0, main: !!(H && H.apart && H.apart.main), found: window.__zombie.S.handFound || 0 }; }) : null;
+    ok('with a gun for each hand, Zombie Siege uses the lent two-hand finder and its look for hands held apart, and finds the hand', !!z && z.lentTwo && z.apartLooks > 5 && z.main && z.found > 5 && ownFinder === own0, Object.assign({ loads: ownFinder - own0 }, z));
+    await p.evaluate(() => { localStorage.removeItem('zombieVRBoth'); window.__app.handOff(); });
+    if (f) { await f.evaluate(() => document.getElementById('leave').click()).catch(() => {}); await wait(1500); } }
   await p.evaluate(() => window.__app.stop());
   const rep = (await p.evaluate(() => document.getElementById('txt').value)).split('\n').find((l) => l.startsWith('Games:')) || '';
-  ok('the report names the game, how soon it was ready and how long it was played', /Zombie Siege \(ready in [\d.]+ s, played \d+ s\)/.test(rep), rep);
+  ok('the report names the game, how soon it was ready and how long it was played', /Zombie Siege \(ready in [\d.]+ s, played \d+ s(, [^)]*)?\)/.test(rep), rep);
   ok('no error on the page', errs.length === 0, errs.slice(0, 3).join(' | ') || null);
   await b.close(); srv.close();
   process.exit(done('game checks', t0) ? 1 : 0);

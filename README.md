@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.13.0: the games are lent the hand finder that is already running, as VR Portal's home lends its own, so a game
+  starts without loading one of its own. One hand, both hands, and the look for two hands held apart.
 - 0.12.0: step 9: VR Portal's games run here through an adapter, unchanged: Skeet VR, Fruit Slicer, the Planetary
   Atlas, Sky, Zombie Siege and Sailing. A game runs in a frame, lent the camera, the sound and the motion sensor;
   looking down at your feet or holding the viewer's button comes back.

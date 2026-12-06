@@ -4,7 +4,7 @@
 // at a time: while a look is being worked out, the page sends no more (it is told when this one is done).
 // A classic worker: MediaPipe loads its own parts with importScripts, which module workers do not have.
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-let finder = null, core = null, toDraw = null, delegate = '', fake = false, started = 0;
+let finder = null, core = null, toDraw = null, delegate = '', fake = false, started = 0, lend = 0; /* (lend: while a game plays, it is lent this finder: two hands, every answer sent back to the page whole) */
 const stats = { looks: 0, found: 0, ms: 0, pinches: 0, worst: 0 }; let lastPinch = false, lastSent = 0;
 const abs = () => performance.timeOrigin + performance.now();
 
@@ -32,8 +32,12 @@ function madeUp(t) { const p = new Float64Array(63), cx = 0.5 + 0.12 * Math.cos(
 
 function look(frame) {
   const t = abs(), t0 = performance.now(); let pts = null;
-  try { if (fake) pts = madeUp(t); else if (finder) { const r = finder.detectForVideo(frame, performance.now()); if (r.landmarks && r.landmarks.length) { const h = r.landmarks[0]; pts = new Float64Array(63); for (let i = 0; i < 21; i++) { pts[i * 3] = h[i].x; pts[i * 3 + 1] = h[i].y; pts[i * 3 + 2] = h[i].z; } } } } catch (e) {}
+  let raw = null;
+  try { if (fake) { pts = madeUp(t); if (lend) { const h = []; for (let i = 0; i < 21; i++) h.push({ x: pts[i * 3], y: pts[i * 3 + 1], z: pts[i * 3 + 2] || 0 }); raw = { landmarks: [h], worldLandmarks: [h.map((q) => ({ x: (q.x - 0.5) * 0.2, y: (q.y - 0.5) * 0.2, z: 0 }))], handednesses: [[{ score: 1, index: 1, categoryName: 'Right', displayName: 'Right' }]] }; } }
+    else if (finder) { const r = finder.detectForVideo(frame, performance.now()); if (lend) raw = { landmarks: r.landmarks || [], worldLandmarks: r.worldLandmarks || [], handednesses: r.handednesses || r.handedness || [] };
+      if (r.landmarks && r.landmarks.length) { const h = r.landmarks[0]; pts = new Float64Array(63); for (let i = 0; i < 21; i++) { pts[i * 3] = h[i].x; pts[i * 3 + 1] = h[i].y; pts[i * 3 + 2] = h[i].z; } } } } catch (e) {}
   if (frame && frame.close) frame.close();
+  if (lend) { self.postMessage({ raw: raw || { landmarks: [], worldLandmarks: [], handednesses: [] }, done: true }); return; } /* (lent: the game has the answer; the drawing thread is paused) */
   const took = performance.now() - t0; stats.looks++; stats.ms += took; if (took > stats.worst) stats.worst = took;
   let msg;
   if (pts) { stats.found++; let pinch = false, ratio = 1, out = pts;
@@ -48,5 +52,7 @@ function look(frame) {
 self.onmessage = (e) => { const m = e.data;
   if (m.port) toDraw = m.port;
   if (m.start) start(m.start);
+  if (m.fakeOn) fake = true; /* (for the checks: the made-up hand back, for a game lent the finder) */
   if (m.fakeOff) fake = false; /* (for the checks: the made-up hand goes; no hand is seen after it) */
+  if (m.lend != null) { lend = m.lend; if (finder && finder.setOptions) finder.setOptions({ numHands: lend ? 2 : 1 }).catch(() => {}); if (!lend && core) core.hand_lost(); }
   if (m.frame) look(m.frame); };

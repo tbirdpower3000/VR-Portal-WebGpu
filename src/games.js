@@ -10,8 +10,9 @@
 //   lookDown(on), back(): looking at your feet goes home (a game where looking down is part of play can turn it off)
 // The way home, as in VR Portal: look down at your feet, or hold the viewer's button, for a second and a half; a card in
 // each eye says so, and fills while you do. The motion sensor's readings are passed into the frame.
-// Not lent yet: the hand finder. Given none, VR Portal's games load their own, as on a page of their own.
-// makeHost({ video, stream, info, audio, pitch, onShown, onBack, root }) -> { play(url, name), back(), playing }
+//   hands, hands2   the rebuild's hand finder, lent (lend-hands.js): one hand, or both; none while it is not ready,
+//           and then a game loads its own, as on a page of its own
+// makeHost({ video, stream, info, audio, pitch, lend, onShown, onBack, root }) -> { play(url, name), back(), playing }
 
 const LOOK_DOWN = -48, HOLD_MS = 1500;
 
@@ -51,9 +52,9 @@ export function makeHost(o) {
       };
       const pass = (e) => { try { const w = fr.contentWindow; if (w && w.DeviceOrientationEvent && e.alpha != null) w.dispatchEvent(new w.DeviceOrientationEvent('deviceorientation', { alpha: e.alpha, beta: e.beta, gamma: e.gamma, absolute: e.absolute })); } catch (x) {} };
       window.addEventListener('deviceorientation', pass); G.pass = pass;
-      const st = o.stream();
+      const st = o.stream(), lent = o.lend ? o.lend() : null; if (lent) lent.start(); G.lent = lent;
       window.VRE_HOST = {
-        hands: null, hands2: null, /* (not lent yet: the game loads its own) */
+        hands: lent ? lent.one : null, hands2: lent ? lent.two : null,
         video: o.video(),
         stream: st ? { active: true, id: st.id, lent: true, getTracks: () => [], getAudioTracks: () => [], getVideoTracks: () => st.getVideoTracks().map((t) => ({ label: t.label, kind: t.kind, readyState: t.readyState, getSettings: () => t.getSettings(), getCapabilities: () => (t.getCapabilities ? t.getCapabilities() : {}), applyConstraints: async () => {}, stop() {} })) } : null,
         audio: o.audio(), info: o.info(),
@@ -68,6 +69,7 @@ export function makeHost(o) {
     back() {
       if (!G) return;
       const g = G; G = null; window.VRE_HOST = null;
+      if (g.lent) { g.handLooks = g.lent.looks; g.handAnswers = g.lent.answers; g.lent.stop(); }
       window.removeEventListener('deviceorientation', g.pass); clearInterval(g.watch); clearTimeout(g.timer); say('', 0);
       g.frame.remove();
       const v = o.video(), real = o.stream(); /* (whatever the game did on its way out, the picture is put back as it was) */

@@ -107,5 +107,13 @@ Decided along the way:
   Every page VR Portal's list marks as able to run inside its home is a game here: Skeet VR, Fruit Slicer, the Atlas,
   Sky, Zombie Siege, Sailing (tests/games.test.cjs: 19 checks with all of them beside; a game a check cannot find is
   said, not failed; GitHub fetches them all). The Sky turns looking down off, as in VR Portal: the button is the way
-  home there. Not yet: the hand finder lent (a game loads its own; the rebuild's is given no pictures meanwhile, so only one works), a game's own
+  home there. Not yet: a game's own
   choices on its card (Skeet's aim, the blade; a choice made in VR Portal holds), Blocks (a window, not a page).
+- Step 9, the hand finder lent (0.13.0): src/lend-hands.js gives a game the rebuild's own hand finder, in the shape VR
+  Portal's home lends its own (one hand; two hands, with the look for hands held apart). The finder works in its own
+  thread and a game asks for an answer at once, so each ask sends the newest camera picture and the game is given the
+  newest answer back: at most one camera picture behind. While a game plays the thread looks for two hands in the
+  whole picture. Checked with the stand-in hand (Zombie Siege, one gun and two) and once with the real finder on this
+  PC's graphics card (no hand in the test picture: answered, nothing found, no error). Found on the way: Fruit
+  Slicer brings back its saved blade only inside the iPhone app, so "Both hands" chosen on its card does not hold,
+  in VR Portal's home as here (Fruit Slicer's own code, not changed here).
