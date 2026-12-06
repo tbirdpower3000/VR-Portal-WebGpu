@@ -42,7 +42,8 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     ok('drawing: pictures come, none of them late beyond the first seconds', s.seconds >= 2 && s.pictures / s.seconds >= PIC_MIN, Math.round(s.pictures / Math.max(1, s.seconds)) + ' a second, ' + s.backend);
     ok('the tiles are drawn by VR Portal\'s own code', s.tiles && !s.tiles.error && s.tiles.drawn >= 21, s.tiles);
     ok('a pinch on a tile opens its window', s.windows && s.windows.open === 'Objects', s.windows && s.windows.open);
-    let closed = false; for (let pitch = -2; pitch >= -26 && !closed; pitch -= 2) { await p.evaluate((pp) => window.__app.look(0, pp), pitch); await wait(1100); s = await S(p); closed = s.windows && s.windows.closed >= 1; }
+    let closed = false; for (let pitch = -2; pitch >= -26 && !closed; pitch -= 2) { await p.evaluate((pp) => window.__app.look(0, pp), pitch); await wait(1100); s = await S(p); closed = s.windows && s.windows.closed >= 1;
+      if (!closed && s.windows && s.windows.hover === 'close') { await p.waitForFunction(() => window.__app.stats.windows.closed >= 1, null, { timeout: 4500 }).catch(() => {}); s = await S(p); closed = s.windows.closed >= 1; } } /* (once Close is lit, held there until the made-up hand's next pinch: it pinches every other second) */
     ok('looking at Close and pinching closes it', closed, s.windows);
     // the made-up hand goes: what follows is done by the checks' own hooks, the ring held high, on nothing
     await p.evaluate(() => { window.__app.handOff(); window.__app.look(0, 40); }); await wait(500);
@@ -74,8 +75,9 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.waitForFunction(() => window.__app.ready(), null, { timeout: 90000 }); await p.click('#go'); await wait(3500);
     s = await S(p); ok('a second Start after Stop draws again, with a report of its own', s.seconds >= 2 && s.pictures > 0 && s.picking.by.tap === 0, { seconds: s.seconds, tap: s.picking && s.picking.by.tap });
     // (0.11.2) Start pressed at once after Stop, before the next drawing thread is made: GitHub's checks found two made, the second replacing the first
-    await p.evaluate(() => { window.__app.stop(); window.__app.start(true); }); await wait(4000);
-    s = await S(p); ok('Start pressed at once after Stop draws too', s.seconds >= 2 && s.pictures > 0, { seconds: s.seconds, pictures: s.pictures });
+    await p.evaluate(() => { window.__app.stop(); window.__app.stats.seconds = -1000; window.__app.stats.pictures = 0; window.__app.start(true); }); const t2 = Date.now(); /* (the last run's figures made impossible first: only the new run's report can pass) */
+    await p.waitForFunction(() => window.__app.stats.seconds >= 2 && window.__app.stats.pictures > 0, null, { timeout: 15000 }).catch(() => {}); /* (everything is made afresh after Stop: several seconds on GitHub's software drawing) */
+    s = await S(p); ok('Start pressed at once after Stop draws too', s.seconds >= 2 && s.pictures > 0, { seconds: s.seconds, pictures: s.pictures, after: Math.round((Date.now() - t2) / 1000) + ' s' });
     await p.evaluate(() => window.__app.stop()); await ctx.close(); }
 
   // ---- 2. the phone on its side, the screen upright (rotation lock) ----
