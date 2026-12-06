@@ -124,7 +124,7 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
       return p.evaluate(async (s) => { const i = new Image(); await new Promise((r) => { i.onload = r; i.src = 'data:image/png;base64,' + s; }); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, Math.round(i.height * 0.42), i.width, Math.round(i.height * 0.4)).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > 120 && d[k + 1] > 40 && d[k + 1] < 120 && d[k + 2] < 60 && d[k] - d[k + 1] > 60) n++; return n; }, png); };
     const none = await orange(); await tap(0, -20); const one = await orange();
     await tap(4, -22); await tap(-4, -22); await tap(0, -20); const four = await orange(), b4 = await B();
-    ok('Blocks: each pinch puts a block where the ring is, and every block is drawn (more of the table orange with four than with one)', b4.count === 4 && one > none && four - none > 2 * (one - none), { blocks: b4.count, orange: [none, one, four] });
+    ok('Blocks: each pinch puts a block where the ring is, and every block is drawn (more of the table orange with four than with one)', b4.count === 4 && one > none && four > one * 1.3, { blocks: b4.count, orange: [none, one, four] }); /* (four against one: before the table is first drawn, its faint preview may or may not be there, so 'none' is not a steady base on GitHub) */
     const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('vrBlocks') || '[]').length);
     ok("Blocks: what is built is kept under VR Portal's own name (vrBlocks)", kept === 4, kept);
     await p.evaluate(() => window.__app.test({ choose: 'blk:mode' })); await tap(0, -20); const rm = await B();
@@ -210,6 +210,7 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     ok('Try-out: an answer is kept on the phone (apart from VR Portal’s) and goes out in the report', !!tk && Object.keys(tk.said).length === 2 && /^Try-out: answered 2 of \d+ :: keep: [\w-]+ \| remove: [\w-]+$/.test(tl), { kept: tk && tk.said, line: tl });
     // a page that opens on its own (the HVAC calculator): its window offers Open, which leaves for that page
     await p.route('**/hvac-tools/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>HVAC</title>the calculator' }));
+    await p.waitForFunction(() => window.__app.ready(), null, { timeout: 90000 }); /* (the drawing thread made again after Stop: ready before Start, or the window asked for is not made) */
     await p.click('#go'); await p.evaluate(() => window.__app.look(0, 0)); await wait(1500);
     await p.evaluate(() => window.__app.test({ open: 'HVAC' }));
     await p.waitForFunction(() => window.__app.stats.windows && window.__app.stats.windows.open, null, { timeout: 15000 }).catch(() => {}); /* (after a restart the numbers come once a second, later on GitHub's slower machine) */
