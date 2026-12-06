@@ -23,7 +23,7 @@ let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = 
 let lastFrame = null, frames = 0, camFrames = 0, picAspect = 0.5625;
 // (step 2) the hand, as the hand thread last sent it: 21 points in parts of the camera's picture, steadied, and the pinch
 let hand = null, pinch = false, wasPinch = false, handPts = null, picks = 0, pickName = '', pickAt = 0, handMsgs = 0;
-const gaps = [], draws = []; let last = 0, sinceReport = 0, going = false, wantGo = false;
+const gaps = [], draws = []; let last = 0, sinceReport = 0, going = false, wantGo = false, stopped = false;
 function resize() { renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
 function go() { if (going) return; going = true; noArm = performance.now() + 3000; /* (nothing armed for 3 s after Start: VR Portal's settle) */ last = 0; sinceReport = 0; gaps.length = 0; draws.length = 0; raf(draw); }
 // the Rust part (head prediction), loaded once; until it is, the sensor's newest reading is used as it is
@@ -300,6 +300,7 @@ async function gpuBench() {
 }
 
 function draw(now) {
+  if (stopped) return; /* (Stop: no more pictures) */
   raf(draw); surr.tick(performance.now()); if (tilesApi) tilesApi.step();
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
@@ -323,6 +324,8 @@ self.onmessage = async (e) => {
     } catch (err) { self.postMessage({ error: 'Drawing could not start: ' + ((err && err.message) || err) }); }
   }
   if (m.size) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; if (cam) resize(); } /* (before the room is built, it is kept for then) */
+  if (m.stop) { stopped = true; if (lastFrame) { lastFrame.close(); lastFrame = null; } } /* (Stop: the camera picture held is let go before the thread is ended) */
+  if (m.frame && stopped) { if (m.frame.close) m.frame.close(); return; }
   if (m.across) across = m.across; /* (the width of the lens that opened: 100 or 68 degrees) */
   if (m.tap && going) pickNow('tap'); /* (the viewer's button) */
   if (m.go) { wantGo = true; if (cam) go(); } /* (Start; if it comes before the room is built, it waits for it) */

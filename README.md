@@ -39,6 +39,7 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.11.1: Stop lets go of the last camera picture before closing the drawing thread (GitHub's first checks found it).
 - 0.11.0: step 8, the checks: a quick set and a matching set (what is drawn, side by side with VR Portal's own
   pictures), run before each push and on GitHub after it; resting the ring picks only what the head was turned to, as
   in VR Portal.
