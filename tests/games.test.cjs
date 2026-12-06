@@ -35,6 +35,7 @@ for (const [what, f] of [['VR Portal', path.join(VRP, 'v1', 'vr-engine.js')], ['
     return { w, f };
   };
   // ---- Zombie Siege: Play, and home by looking down ----
+  const r0 = await S(); await wait(2500); const r1 = await S(), rate = r1.pictures - r0.pictures; /* (how many this machine draws in 2.5 s: GitHub's draws in software, a few a second) */
   { const { w, f } = await play();
     ok('the Zombie Siege tile\'s window offers Play', w && w.open === 'Zombie Siege', w && w.open);
     ok('Play starts the game by itself inside the frame, with no start page and nothing asked', !!f);
@@ -48,7 +49,7 @@ for (const [what, f] of [['VR Portal', path.join(VRP, 'v1', 'vr-engine.js')], ['
       const back = await p.evaluate(() => ({ host: !!window.__app.host(), frames: document.querySelectorAll('iframe').length, hostObj: !!window.VRE_HOST }));
       ok('looking down at your feet for a second and a half comes home: the frame and the host are gone', !back.host && back.frames === 0 && !back.hostObj, back);
       await p.evaluate(() => window.__app.look(0, 40)); const s3 = await S(); await wait(2500); const s4 = await S();
-      ok('back home, the rebuild draws again', s4.pictures - s3.pictures > 30, { before: s3.pictures, after: s4.pictures });
+      ok('back home, the rebuild draws again, at least half as fast as before the game', s4.pictures - s3.pictures >= Math.max(5, rate / 2), { before: s3.pictures, after: s4.pictures, beforeTheGame: rate });
     } }
   // ---- Zombie Siege: home by the game's own Exit ----
   { const { f } = await play();
