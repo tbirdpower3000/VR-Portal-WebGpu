@@ -7,7 +7,8 @@
 //   2. the phone on its side with the screen upright (rotation lock): the view turned a quarter.
 //   3. a made-up sky (?skytest=1): the Bird tracker follows a small thing crossing it, its ring within a degree.
 //   4. Blocks: blocks put down where the ring is (each one seen in the picture), taken away, undone, the table
-//      cleared on a second pick, kept under VR Portal's own name, put away with its window.
+//      cleared on a second pick, kept under VR Portal's own name, put away with its window. And Paint: its sheet opens,
+//      a held pinch with the head turning draws a stroke, its Undo, Clear and Close tools work.
 // On this PC it uses the installed Chrome (the graphics card, WebGPU); on GitHub, Playwright's own browser, which
 // draws with WebGL in software: the limits below allow for that.
 'use strict';
@@ -148,6 +149,29 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     for (const [y, pi] of [[30, -35], [-30, -35], [-30, -20], [0, 10]]) { await p.evaluate(([y, pi]) => window.__app.look(y, pi), [y, pi]); await wait(600); await p.mouse.click(426, 196); await wait(500); }
     const roomKept = await p.evaluate(() => JSON.parse(localStorage.getItem('vrRoom') || 'null')), want = +(1.2 / Math.tan((35 * Math.PI) / 180)).toFixed(2);
     ok('Room measure: a pinch on the floor marks a corner (1.2 m eye height, 35 degrees down: ' + want + ' m), one level with the eyes marks nothing, and the marks are kept', !!roomKept && roomKept.pts.length === 3 && Math.abs(roomKept.pts[0].d - want) < 0.02 && roomKept.pts[2].d > roomKept.pts[0].d, roomKept && roomKept.pts.map((q) => q.d));
+    // Paint: VR Portal's own, with no window of its own. The sheet floats 1.5 m ahead, a little below the line of sight; where a
+    // point of it lies (its board is 1200 by 890 points, 1.5 m wide) gives the head's turn that aims at it. A held pinch draws
+    // (the checks' hook holds one with no hand), and letting go on a tool picks it; the viewer's button picks a tool at once.
+    await p.evaluate(() => { window.__app.test({ close: true }); window.__app.look(0, 0); }); await wait(800);
+    const PA = (bx, by) => { const x = (bx / 1200 - 0.5) * 1.5, y = (0.5 - by / 890) * (1.5 * 890 / 1200), a = -0.03, c = [0, 1.5 * Math.sin(a), -1.5 * Math.cos(a)], up = [0, Math.cos(a), Math.sin(a)], q = [c[0] + x, c[1] + y * up[1], c[2] + y * up[2]];
+      return [Math.atan2(-q[0], -q[2]) * 180 / Math.PI, Math.atan2(q[1], Math.hypot(q[0], q[2])) * 180 / Math.PI]; }; /* (board point -> [yaw, pitch] in degrees, left and up positive) */
+    const aimAt = async (bx, by) => { const [y, pi] = PA(bx, by); await p.evaluate(([y, pi]) => window.__app.look(y, pi), [y, pi]); await wait(450); };
+    const PS = async () => { await wait(1100); return (await S(p)).paint; };
+    await p.evaluate(() => window.__app.test({ open: 'Paint' })); await wait(1500);
+    const pa0 = await PS(), win0 = (await S(p)).windows;
+    ok("Paint: the tile opens VR Portal's own sheet (it says it is on, nothing drawn yet) and the ring is on it", pa0 && pa0.on && pa0.strokes === 0 && pa0.opened === 1, pa0);
+    await aimAt(300, 300); await p.evaluate(() => window.__app.test({ pinch: true })); await wait(300);
+    for (const bx of [380, 460, 540, 620]) { await aimAt(bx, 300 + (bx % 3) * 40); }
+    await p.evaluate(() => window.__app.test({ pinch: false })); const pa1 = await PS();
+    ok('Paint: a pinch held while the head turns draws a stroke', pa1.strokes === 1 && pa1.drawn === 1, pa1);
+    await p.evaluate(() => window.__app.test({ pinch: true })); await wait(300); await aimAt(300, 500); await aimAt(500, 520); await p.evaluate(() => window.__app.test({ pinch: false })); const pa2 = await PS();
+    await aimAt(250 + 113, 845); await p.mouse.click(426, 196); const pa3 = await PS(); /* (the Undo tool: its middle) */
+    ok("Paint: Undo (picked by the viewer's button) takes away the last stroke", pa2.strokes === 2 && pa3.strokes === 1, [pa2.strokes, pa3.strokes]);
+    await aimAt(486 + 113, 845); await p.mouse.click(426, 196); const pa4 = await PS(); /* (the Clear tool) */
+    ok('Paint: Clear empties the sheet', pa4.strokes === 0 && pa4.on, pa4);
+    await aimAt(958 + 113, 845); await p.mouse.click(426, 196); const pa5 = await PS(); /* (the Close tool) */
+    ok('Paint: its Close tool puts the sheet away, and the report counts what was done', pa5.on === false && pa5.drawn === 2 && pa5.opened === 1, pa5);
+    await p.evaluate(() => { window.__app.test({ pinch: null }); window.__app.look(0, 0); }); await wait(500);
     await p.evaluate(() => window.__app.stop()); const lines = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)), rep = lines.find((l) => l.startsWith('Blocks:')) || '', tl = lines.find((l) => l.startsWith('Try-out:')) || '';
     ok('Blocks: the table goes with its window, and the report counts what was done', !shut.on && shut.count === 4 && /opened 1 times; 4 placed, 1 removed, 2 undone; 4 on the table/.test(rep), { on: shut.on, rep });
     ok('Try-out: an answer is kept on the phone (apart from VR Portal’s) and goes out in the report', !!tk && Object.keys(tk.said).length === 2 && /^Try-out: answered 2 of \d+ :: keep: [\w-]+ \| remove: [\w-]+$/.test(tl), { kept: tk && tk.said, line: tl });

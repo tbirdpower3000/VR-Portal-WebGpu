@@ -135,8 +135,8 @@ Decided along the way:
 - Step 6, the rest of the tools, one at a time. Recenter (0.17.0): as VR Portal's, no window of its own: where you face
   becomes straight ahead and a short note says so. Setting straight ahead afresh (here, back from a game, the phone
   turned) jumped the head's direction, which the Rust head prediction read as a fast turn and carried the view past for
-  a tenth of a second; it now forgets the readings before (head_reset, with a Rust check). Left: Video, Paint,
-  Objects, Second screen.
+  a tenth of a second; it now forgets the readings before (head_reset, with a Rust check). Left: Video, Objects,
+  Second screen.
 - HVAC calculator (0.18.0): a page of VR Portal's that cannot run inside a home; as in VR Portal, its window offers
   Open, which leaves for it (the browser's Back comes back).
 - Try-out (0.19.0): VR Portal's own (src/vrportal/32-tryout.js, unchanged) through src/tryout.js; the list is this
@@ -151,3 +151,9 @@ Decided along the way:
   kept under vrRoom. A pinch on nothing marks a corner where the ring is, if it is 4 degrees or more below level; the
   distance is the eye height over the tangent of the angle down. The plan from above stands beside the window
   (0.21.1). Not here yet: VR Portal's floor drawn from the marks (09-floor.js).
+- Paint (0.22.0): VR Portal's own (src/vrportal/11-paint.js, unchanged) through src/paint.js, with the pieces of VR
+  Portal's engine it needs copied word for word: v1's hand cursors, steadying filter and pinch rule (src/vrportal/
+  v1-hands.js, three excerpts with their line ranges), v2's 02-pinch.js and 22-tuning.js. No window of its own: its
+  tools are on the sheet. The page now also hands the drawing thread Paint's saved brush and aim and the Tuning numbers
+  (vrPaintMode, vrPaintAim, vrTune). Checked: a stroke by the head, Undo, Clear, Close (quick set); the stand-in hand
+  drawing in hand mode; no pause on opening (14 ms worst). Not checked: a real hand, and both hands.

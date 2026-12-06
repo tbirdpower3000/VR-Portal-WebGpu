@@ -60,6 +60,24 @@
    "thing": "Recenter (0.17.0)",
    "how": "Turn aside, then pinch the Recenter tile",
    "look": "are the tiles straight in front after; does the view not jump"
+  },
+  {
+   "id": "self-test",
+   "thing": "Self-test (0.20.0)",
+   "how": "Pinch the Self-test tile, then Run the self-test; keep looking ahead",
+   "look": "does it go through each step and say Done; paste the report (its figures are the phone's own)"
+  },
+  {
+   "id": "room-measure",
+   "thing": "Room measure (0.21.0)",
+   "how": "Pinch the Room measure tile; look at the foot of a corner and pinch, then the next",
+   "look": "are the distances and the floor area about right; does the plan beside the window match the room"
+  },
+  {
+   "id": "paint",
+   "thing": "Paint (0.22.0)",
+   "how": "Pinch the Paint tile; pinch and turn your head to draw; Brush: hand on the strip to draw with your hand",
+   "look": "does the line follow where you look (or your hand); do Undo and Clear work"
   }
  ]
 }

@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.22.0: Paint, VR Portal's own: a sheet to draw on, with the head or the hand; its colours, widths, Eraser, Undo,
+  Clear and Close on the strip along its foot. Its saved brush is shared with VR Portal.
 - 0.21.1: Room measure's plan seen from above, beside its window, as in VR Portal.
 - 0.21.0: Room measure, as in VR Portal: look at the foot of a corner and pinch; gold posts stand at the marks, and
   the window gives the corners' distances, the walls and the floor's area. The marks are shared with VR Portal.
