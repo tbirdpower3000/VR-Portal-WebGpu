@@ -3,10 +3,11 @@
 // the motion sensor as it comes (with the time, on a clock both share), and each camera picture as a video frame (the
 // graphics chip's own copy, handed over, not drawn into a picture first). It keeps nothing else running.
 import { makeStreamer } from './webcam-page.js';
+import { makeHost } from './games.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.11.2';
+const VERSION = '0.12.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -62,6 +63,7 @@ function drawStart() {
     if (m.save) for (const k in m.save) { try { localStorage.setItem(k, JSON.stringify(m.save[k])); } catch (e) {} }
     if (m.skyCtl) skyCtl(m.skyCtl);
     if (m.camCtl) camCtl(m.camCtl);
+    if (m.play && !playing()) host.play(new URL(m.play.url, VRP_BASE()).href, m.play.name);
     if (m.primed) { drawReady = true; drawPrimeMs = m.ms; gpuBench = m.bench; readyNote(); }
     if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.picking) stats.picking = s.picking; if (s.viewer) stats.viewer = s.viewer; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
@@ -137,11 +139,21 @@ async function openCamera(vid) {
   const g = st.getVideoTracks()[0].getSettings(); camGot = (g.width || '?') + 'x' + (g.height || '?');
   return st;
 }
+
+// (step 9) The games, through the adapter (src/games.js): a game's own page in a frame, lent the camera, the sound and
+// the motion sensor, as VR Portal's home lends them. While it plays, the rebuild draws nothing and looks for nothing.
+let audioCtx = null, headPitch = 0; const gamesPlayed = [];
+const VRP_BASE = () => new URL('../VR-Portal/', location.href); /* (VR Portal's apps.json gives each game's address from VR Portal's own place) */
+const host = makeHost({ video: () => video, stream: () => stream, info: () => camInfo, audio: () => audioCtx, pitch: () => headPitch,
+  onShown(g) { if (worker) worker.postMessage({ pause: true }); },
+  onBack(g) { gamesPlayed.push({ name: g.name, readyMs: g.readyMs, secs: g.secs }); yaw0 = null; if (worker) worker.postMessage({ pause: false }); } });
+const playing = () => !!host.playing;
 async function start(auto) {
   $('msg').textContent = '';
   if (!('transferControlToOffscreen' in HTMLCanvasElement.prototype)) { $('msg').textContent = 'This browser cannot draw in a background thread (no OffscreenCanvas). Use Safari on iOS 17 or later, or a current Chrome.'; return; }
   try {
     if (!auto && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') throw new Error('The motion sensor was not allowed.'); }
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {} /* (made from this touch, so a game is lent sound that is allowed) */
     video = document.createElement('video'); video.playsInline = true; video.muted = true;
     stream = await openCamera(video); /* (VR Portal's own camera code: it sets the video playing) */
   } catch (e) { $('msg').textContent = (e && e.name === 'NotAllowedError' ? 'The camera was not allowed. ' : '') + ((e && e.message) || e); return; }
@@ -159,7 +171,7 @@ async function start(auto) {
   else addEventListener('deviceorientation', (e) => { if (e.alpha == null) return; sensor = true; send(turnOf(e)); });
   // each camera picture, as it comes, handed to the drawing thread as a video frame (or a picture, where there are none)
   const canFrame = typeof VideoFrame !== 'undefined';
-  const onFrame = () => { if (!running || !worker) return;
+  const onFrame = () => { if (!running || !worker) return; if (playing()) { if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame); else setTimeout(onFrame, 33); return; } /* (a game is playing: it reads the picture itself) */
     try { if (canFrame) { const f = new VideoFrame(video); if (handW && !handBusy) { const g = f.clone(); handBusy = true; handW.postMessage({ frame: g }, [g]); }
       if (skyOn && skyW && !skyBusy) { const g2 = SKYTEST ? skyTestFrame() : f.clone(); skyBusy = true; skyW.postMessage({ frame: g2, t: abs() }, [g2]); } worker.postMessage({ frame: f }, [f]); sent++; } else createImageBitmap(video).then((b) => { worker.postMessage({ frame: b }, [b]); sent++; }); } catch (e) {}
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame); else setTimeout(onFrame, 33); };
@@ -169,11 +181,11 @@ async function start(auto) {
   const pageTick = (t) => { if (!running) return; if (page.last) page.gaps.push(t - page.last); page.last = t; requestAnimationFrame(pageTick); }; requestAnimationFrame(pageTick);
 }
 const SKYTEST = new URLSearchParams(location.search).get('skytest') === '1';
-function send(q) { if (!running || !worker) return; const t = abs(); worker.postMessage({ head: q, t }); if (skyOn && skyW) skyW.postMessage({ head: qPic || q, t }); }
+function send(q) { if (!running || !worker) return; const t = abs(); headPitch = (Math.asin(Math.max(-1, Math.min(1, 2 * (q[3] * q[0] - q[1] * q[2])))) * 180) / Math.PI; /* (how far up or down the head looks: for the way home from a game) */ worker.postMessage({ head: q, t }); if (skyOn && skyW) skyW.postMessage({ head: qPic || q, t }); }
 let fixedLook = null; // (for the checks: hold the head still at [yaw, pitch] degrees, left and up positive)
 let tapWired = false;
 let camSize = '-'; // (read while the camera is on: after Stop it is 0 by 0)
-function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { const h = handW; handW = null; handStats.ready = false; setTimeout(() => { h.terminate(); if (!handW) handStart(); }, 200); } /* (a moment first, so a picture it was given is looked at and let go) */ running = false; if (camS) camS.stop(); if (skyOn) skyCtl({ on: false, res: +got('vrSkyRes', 0) || 0 }); if (worker) { const w = worker; worker = null; drawReady = false; readyNote(); w.postMessage({ stop: true }); setTimeout(() => { w.terminate(); if (!worker) drawStart(); }, 200); } /* (not Ready until the new one is made; and made only if a Start has not made one already: a Start pressed in this moment had made one, then this a second that replaced it, 6 Dec 2026, GitHub's checks) */ /* (told to stop and let go of the camera picture it holds, then ended: a thread ended holding one left it to the browser to throw away, which the browser counts as an error) */ if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
+function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { const h = handW; handW = null; handStats.ready = false; setTimeout(() => { h.terminate(); if (!handW) handStart(); }, 200); } /* (a moment first, so a picture it was given is looked at and let go) */ if (playing()) host.back(); running = false; if (camS) camS.stop(); if (skyOn) skyCtl({ on: false, res: +got('vrSkyRes', 0) || 0 }); if (worker) { const w = worker; worker = null; drawReady = false; readyNote(); w.postMessage({ stop: true }); setTimeout(() => { w.terminate(); if (!worker) drawStart(); }, 200); } /* (not Ready until the new one is made; and made only if a Start has not made one already: a Start pressed in this moment had made one, then this a second that replaced it, 6 Dec 2026, GitHub's checks) */ /* (told to stop and let go of the camera picture it holds, then ended: a thread ended holding one left it to the browser to throw away, which the browser counts as an error) */ if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
 function report() {
   const secs = Math.max(1, stats.seconds), d = stats.drawMs.slice().sort((a, b) => a - b), pg = page.gaps.slice().sort((a, b) => a - b), r = stats.rates.slice().sort((a, b) => a - b);
   return ['VR Portal (WebGPU) report, version ' + VERSION + ', ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
@@ -185,6 +197,7 @@ function report() {
     'Tiles: ' + (stats.tiles ? (stats.tiles.error ? 'VR Portal' + String.fromCharCode(8217) + 's drawing code could not be loaded (' + stats.tiles.error + ')' : 'style ' + stats.tiles.style + ', drawn by VR Portal' + String.fromCharCode(8217) + 's own code, ' + stats.tiles.drawn + ' pictures in ' + stats.tiles.ms + ' ms all told, letters ' + stats.tiles.face + (stats.tiles.water && stats.tiles.water.on ? '; the water moving in its vials' + (stats.tiles.water.bursts ? ', ' + stats.tiles.water.bursts + (stats.tiles.water.bursts === 1 ? ' burst' : ' bursts') + ' on opening' : '') : '')) : '-'),
     'Surroundings: ' + (stats.surround ? (stats.surround.dark ? 'Black' : stats.surround.value === 0 ? 'my room' : stats.surround.value === 0.5 ? 'my room, dimmed' : stats.surround.value === 1 ? stats.surround.scene : 'blend ' + Math.round(stats.surround.value * 100) + '%, ' + stats.surround.scene) + (['sky', 'tide', 'heather', 'ember', 'hangar', 'notebook'].includes(stats.surround.wanted) ? '' : ' (the scene ' + stats.surround.wanted + ' from VR Portal is not here yet)') + (stats.surround.ticks ? '; Waves drawn ' + stats.surround.ticks + ' times' : '') + (stats.surround.inkErr ? '; the Notebook could not be made (' + stats.surround.inkErr + ')' : stats.surround.inkMs != null ? '; the Notebook made in ' + stats.surround.inkMs + ' ms before Start' : '') : '-'),
     '3D viewer: ' + (stats.viewer && stats.viewer.opened ? 'opened ' + stats.viewer.opened + ' times; turned by hand ' + stats.viewer.turned + ' times' + (stats.viewer.on ? '; showing ' + stats.viewer.model : '') : 'not used'),
+    'Games: ' + (gamesPlayed.length ? gamesPlayed.map((g) => g.name + ' (ready in ' + (g.readyMs >= 0 ? (g.readyMs / 1000).toFixed(1) + ' s' : 'no word: shown after 15 s') + ', played ' + g.secs + ' s)').join('; ') + ', run in a frame here, lent the camera, sound and motion' : 'none played'),
     'Webcam: ' + (camS ? 'started ' + camStarts + ' times, now ' + camS.state + (camS.err ? ' (' + camS.err + ')' : '') + '; a PC asked ' + camS.asks + ' times, allowed ' + camS.allows + ', refused ' + camS.refuses + '; joined ' + camS.viewers + ' times; showing ' + (camS.show === 'view' ? 'what you see' : 'the camera') : 'not used'),
     'Sky tracker: ' + (skyStats.on ? 'BirdTrack ' + skyStats.version + ' in a background thread, its heaviest step on the ' + skyStats.gpu + '; ' + skyStats.looks + ' looks of ' + (skyStats.ms.length ? Math.round(skyStats.ms.slice().sort((a, b) => a - b)[skyStats.ms.length >> 1]) : '-') + ' ms at ' + skyStats.width + ' across, something followed in ' + Math.round((100 * skyStats.found) / Math.max(1, skyStats.looks)) + '% of them; the lens ' + (skyStats.learnt ? 'learnt as ' + Math.round(skyStats.across) + ' degrees across' : 'not learnt yet (' + Math.round(skyStats.across || 68) + ' degrees assumed)') : 'not used (ready: ' + (skyStats.ready ? skyStats.gpu : 'no') + ')'),
     'Graphics chip, measured before Start: ' + (gpuBench ? 'a picture takes ' + gpuBench.on + ' ms with the lens fitting (eyes ' + gpuBench.eyePx + ', screen ' + gpuBench.screenPx + '), ' + gpuBench.off + ' ms without' : 'not measured (the graphics chip cannot say when it is done here)'),
@@ -209,10 +222,10 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('t
 // Every file the page is made of. (Until 0.5.2 the letters, windows and surroundings were missing here, so a phone kept
 // its old copy of them: the Sky stayed black on the phone after it was mended, 5 Dec 2026. A check now fails if a
 // file in src/ is not listed.)
-const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'src/text.js', 'src/windows.js', 'src/surroundings.js', 'src/inkworld.js', 'src/tiles.js', 'src/water.js', 'src/sky-worker.js', 'src/skymarks.js', 'src/webcam.js', 'src/webcam-page.js', 'src/vrportal/44-stream.js', 'src/viewer.js', 'src/vrportal/18-viewer.js', 'src/vrportal/v1-camera.js', 'src/vendor/birdtrack.js', 'src/vrportal-parts.js', 'src/vrportal/01-sizes.js', 'src/vrportal/06-home-card.js', 'src/vrportal/13-styles.js', 'src/vrportal/14-icons.js', 'src/vrportal/15-type.js', 'src/vrportal/26-badge.js', 'src/vrportal/27-tile.js', 'src/vrportal/28-water.js', 'src/vrportal/29-notebook.js', 'src/vrportal/30-inkworld.js', 'wasm/portal_core.wasm'];
+const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'src/text.js', 'src/windows.js', 'src/surroundings.js', 'src/inkworld.js', 'src/tiles.js', 'src/water.js', 'src/sky-worker.js', 'src/skymarks.js', 'src/webcam.js', 'src/webcam-page.js', 'src/vrportal/44-stream.js', 'src/viewer.js', 'src/games.js', 'src/vrportal/18-viewer.js', 'src/vrportal/v1-camera.js', 'src/vendor/birdtrack.js', 'src/vrportal-parts.js', 'src/vrportal/01-sizes.js', 'src/vrportal/06-home-card.js', 'src/vrportal/13-styles.js', 'src/vrportal/14-icons.js', 'src/vrportal/15-type.js', 'src/vrportal/26-badge.js', 'src/vrportal/27-tile.js', 'src/vrportal/28-water.js', 'src/vrportal/29-notebook.js', 'src/vrportal/30-inkworld.js', 'wasm/portal_core.wasm'];
 async function newest() { try { const m = /const VERSION = '([0-9.]+)'/.exec(await (await fetch('src/main.js?now=' + Date.now(), { cache: 'no-store' })).text()), v = m ? m[1] : '', num = (x) => x.split('.').reduce((s, p) => s * 1000 + (+p || 0), 0); return { v, newer: !!v && num(v) > num(VERSION) }; } catch (e) { return { failed: true }; } }
 async function fresh() { $('freshNote').textContent = 'Getting the newest version...'; await Promise.all(PARTS.map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); }
 $('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;
 newest().then((n) => { if (n.failed) return; $('freshNote').textContent = n.newer ? 'A newer version is ready (' + n.v + '). Press the button to get it.' : 'You have the newest (version ' + VERSION + ').'; if (n.newer) $('fresh').className = ''; });
 $('lensOn').checked = LENS.on; $('lensSize').value = LENS.size; $('lensSizeO').textContent = LENS.size + '%'; $('lensOn').onchange = lensSave; $('lensSize').oninput = lensSave;
-window.__app = { handOff: () => handW && handW.postMessage({ fakeOff: true }), start, stop, report, stats, LENS, newest, handStats, skyStats, cam: () => camS && { state: camS.state, code: camS.code, asking: !!camS.asking, viewers: camS.viewers }, skyTruth: (t) => { const P = (skyTestCv && skyTestCv.past) || []; let best = null; for (const x of P) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; return best; }, ready: () => drawReady && handStats.ready && skyStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };
+window.__app = { host: () => host.playing, game: () => gamesPlayed, handOff: () => handW && handW.postMessage({ fakeOff: true }), start, stop, report, stats, LENS, newest, handStats, skyStats, cam: () => camS && { state: camS.state, code: camS.code, asking: !!camS.asking, viewers: camS.viewers }, skyTruth: (t) => { const P = (skyTestCv && skyTestCv.past) || []; let best = null; for (const x of P) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; return best; }, ready: () => drawReady && handStats.ready && skyStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };

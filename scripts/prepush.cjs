@@ -50,5 +50,6 @@ line(!found.length, 'nothing private or secret in the files that are published',
 const run = (file, what) => { const r = spawnSync(process.execPath, [path.join(root, 'tests', file)], { cwd: root, encoding: 'utf8', timeout: 900000 }); const last = (r.stdout || '').trim().split('\n').pop(); line(r.status === 0, what + ': ' + last, r.status ? (r.stdout || '').split('\n').filter((l) => l.startsWith('FAIL')).slice(0, 3).join(' | ') : ''); };
 run('quick.test.cjs', 'the quick set');
 if (fs.existsSync(path.join(root, '..', 'VR-Portal', 'v2', 'vr-engine.js'))) run('match.test.cjs', 'the matching set'); else console.log('  (VR Portal is not beside this folder: the matching set is left to GitHub)');
+if (fs.existsSync(path.join(root, '..', 'Zombie-Siege-VR', 'index.html')) && fs.existsSync(path.join(root, '..', 'VR-Portal', 'v1', 'vr-engine.js'))) run('games.test.cjs', 'the games set'); else console.log('  (the games are not beside this folder: the games set is left to GitHub)');
 console.log(refused ? '\nREFUSED: ' + refused + ' thing' + (refused > 1 ? 's' : '') + ' to put right. Do not push.' : '\nPASS. Push now, as a command of its own, then read the result of the checks on GitHub.');
 process.exit(refused ? 1 : 0);

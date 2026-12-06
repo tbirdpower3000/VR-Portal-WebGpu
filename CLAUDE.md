@@ -10,7 +10,7 @@ The WebGPU rebuild of tbirdpower3000's VR Portal (../VR-Portal). The owner's sta
 - Before a push (step 8, 6 Dec 2026): `node tests/quick.test.cjs` (about 70 s), and `node tests/match.test.cjs` when the
   look changed (24 s; needs ../VR-Portal: what is drawn, matched with VR Portal's own pictures). Grade with VR Portal's
   grader skill (full, half or nothing per line; 85% or more, no hard stop), put `Grade: N%` in the commit, then
-  `node scripts/prepush.cjs` must say PASS. Push as a command of its own; read GitHub's Checks after (fix or revert at once if red).
+  `node scripts/prepush.cjs` must say PASS (it also runs `node tests/games.test.cjs` when the games are beside this folder). Push as a command of its own; read GitHub's Checks after (fix or revert at once if red).
 - A fault the quick set missed earns one new check in it. Checks are not proven by breaking a fix on purpose (VR Portal's pause).
 - Big files of data and test output go on D: (C: is full).
 

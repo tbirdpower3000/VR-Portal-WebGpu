@@ -58,3 +58,32 @@ jobs:
         env:
           VRP_DIR: ${{ github.workspace }}/vr-portal
         run: node tests/match.test.cjs
+  games:
+    name: Games set (VR Portal's games, played here)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: VR Portal (its engine and stand-in hand finder)
+        uses: actions/checkout@v4
+        with:
+          repository: tbirdpower3000/VR-Portal
+          path: vr-portal
+      - name: Zombie Siege
+        uses: actions/checkout@v4
+        with:
+          repository: tbirdpower3000/Zombie-Siege-VR
+          path: games/Zombie-Siege-VR
+      - name: The other games
+        run: |
+          for r in Skeet-Game VR-FruitSlicer planetary-atlas-v15mk2; do git clone -q --depth 1 https://github.com/tbirdpower3000/$r games/$r; done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - *cache
+      - *browser
+      - name: The games set
+        env:
+          VRP_DIR: ${{ github.workspace }}/vr-portal
+          GAMES_DIR: ${{ github.workspace }}/games
+        run: node tests/games.test.cjs

@@ -100,3 +100,12 @@ Decided along the way:
   push; VR Portal fetched for the matching set). Writing the quick set showed resting picked without VR Portal's
   arming rule (a window opening under the ring, a tile once armed staying armed): its rule is now here. The report
   itself was built up step by step and the quick set checks its lines. Next: step 9, the games through an adapter.
+- Step 9, first game (0.12.0): the adapter (src/games.js) is VR Portal's own host, VRE_HOST, which its games already
+  look for (VR Portal's 10-shell.js, play()): the game's page in a frame, lent the camera's video, a stand-in for its
+  stream, the sound and the motion sensor; ready(), lookDown(), back(); home by looking down at your feet or holding
+  the button for 1.5 s. The games are not changed. While one plays, the rebuild draws nothing and looks for nothing.
+  Every page VR Portal's list marks as able to run inside its home is a game here: Skeet VR, Fruit Slicer, the Atlas,
+  Sky, Zombie Siege, Sailing (tests/games.test.cjs: 19 checks with all of them beside; a game a check cannot find is
+  said, not failed; GitHub fetches them all). The Sky turns looking down off, as in VR Portal: the button is the way
+  home there. Not yet: the hand finder lent (a game loads its own; the rebuild's is given no pictures meanwhile, so only one works), a game's own
+  choices on its card (Skeet's aim, the blade; a choice made in VR Portal holds), Blocks (a window, not a page).

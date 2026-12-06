@@ -23,7 +23,7 @@ let W = 1, H = 1, dpr = 1, across = 100, head = new THREE.Quaternion(), aimed = 
 let lastFrame = null, frames = 0, camFrames = 0, picAspect = 0.5625;
 // (step 2) the hand, as the hand thread last sent it: 21 points in parts of the camera's picture, steadied, and the pinch
 let hand = null, pinch = false, wasPinch = false, handPts = null, picks = 0, pickName = '', pickAt = 0, handMsgs = 0;
-const gaps = [], draws = []; let last = 0, sinceReport = 0, going = false, wantGo = false, stopped = false;
+const gaps = [], draws = []; let last = 0, sinceReport = 0, going = false, wantGo = false, stopped = false, paused = false;
 function resize() { renderer.setSize(W, H, false); cam.aspect = (W / 2) / H; cam.updateProjectionMatrix(); }
 function go() { if (going) return; going = true; noArm = performance.now() + 3000; /* (nothing armed for 3 s after Start: VR Portal's settle) */ last = 0; sinceReport = 0; gaps.length = 0; draws.length = 0; raf(draw); }
 // the Rust part (head prediction), loaded once; until it is, the sensor's newest reading is used as it is
@@ -209,6 +209,7 @@ function surroundingsApp() { const s = surr.state, v = s.value, scn = surr.label
     { id: 'scene', label: 'Scene', selected: !s.dark && v === 1 }, { id: 'black', label: 'Black', selected: s.dark },
     { id: 'next', label: scn, wide: true }] }; }
 function choose(id) {
+  if (id === 'game:play') { const a = appObj(wins.state.app); if (a && a.url) { self.postMessage({ play: { url: a.url, name: a.name } }); wins.close(); } return; } /* (the page opens it: a game's page needs a frame on the page) */
   if (wins.state.app === 'Bird tracker' && id.startsWith('sky:')) { chooseSky(id); return; }
   if (wins.state.app === '3D viewer' && id.startsWith('mod:')) { viewer.choose(id).then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); return; } /* (its words change with each choice: the window is made again where it is) */
   if (wins.state.app === 'Webcam' && id.startsWith('cam:')) { const req = webcam.choose(id); if (req) self.postMessage({ camCtl: req }); return; } /* (the page does it, and says how it stands) */
@@ -220,7 +221,12 @@ function choose(id) {
   self.postMessage({ save: { vrHomeSurround: surr.state.value, vrHomeDark: surr.state.dark, vrHomeBackdrop: surr.state.now } }); /* (the page keeps them: VR Portal's own settings) */
   const app = surroundingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true);
 }
-function appFor(name) { if (name === '3D viewer' && viewer) { viewer.open().then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); /* (made again where it is: its words change once the model is open) */ return viewer.app(); } if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
+// (step 9) the games that run here, through the adapter: every page VR Portal's list says can run inside its home
+// ("inside": true, and a game, not a tool). Their window offers Play. A game's own choices (Skeet's aim, Fruit
+// Slicer's blade) are kept where VR Portal keeps them, so a choice made there holds here too.
+const isGame = (name) => { const a = appObj(name); return !!(a && a.kind === 'page' && a.inside && a.url && (a.group || 'games') === 'games'); };
+function gameApp(name) { const a = appObj(name); return { name, about: (a.about || '') + ' It runs right here. To come back, look down at your feet, or hold the viewer' + String.fromCharCode(8217) + 's button.', buttons: [{ id: 'game:play', label: 'Play', wide: true }] }; }
+function appFor(name) { if (isGame(name)) return gameApp(name); if (name === '3D viewer' && viewer) { viewer.open().then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); /* (made again where it is: its words change once the model is open) */ return viewer.app(); } if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
   const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
 function aim() {
@@ -301,7 +307,8 @@ async function gpuBench() {
 
 function draw(now) {
   if (stopped) return; /* (Stop: no more pictures) */
-  raf(draw); surr.tick(performance.now()); if (tilesApi) tilesApi.step();
+  raf(draw);
+  if (paused) { last = 0; return; } /* (a game is playing over the view: nothing is drawn or worked out) */ surr.tick(performance.now()); if (tilesApi) tilesApi.step();
   if (last) { gaps.push(now - last); } last = now;
   if (core && core.head_at(abs() + LEAD_MS)) { if (out.buffer !== core.memory.buffer) out = new Float64Array(core.memory.buffer, core.out_ptr(), 4); predicted.set(out[0], out[1], out[2], out[3]); } else predicted.copy(head);
   cam.quaternion.copy(predicted); cam.updateMatrixWorld(); aim(); placeHand(); if (waterApi) waterApi.update(performance.now(), predicted, aimed); skyMarks.update(abs()); webcam.tick(performance.now()); if (viewer) { viewer.pinch(pinch, predicted); viewer.update(performance.now()); } rest(performance.now());
@@ -326,6 +333,7 @@ self.onmessage = async (e) => {
   if (m.size) { W = m.size.w; H = m.size.h; rot = m.size.rot || 0; if (cam) resize(); } /* (before the room is built, it is kept for then) */
   if (m.stop) { stopped = true; if (lastFrame) { lastFrame.close(); lastFrame = null; } } /* (Stop: the camera picture held is let go before the thread is ended) */
   if (m.frame && stopped) { if (m.frame.close) m.frame.close(); return; }
+  if (m.pause != null) { paused = !!m.pause; if (!paused) { gaps.length = 0; noArm = performance.now() + 1500; } } /* (back from a game: nothing armed for a moment, as after Start) */
   if (m.across) across = m.across; /* (the width of the lens that opened: 100 or 68 degrees) */
   if (m.tap && going) pickNow('tap'); /* (the viewer's button) */
   if (m.go) { wantGo = true; if (cam) go(); } /* (Start; if it comes before the room is built, it waits for it) */

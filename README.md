@@ -39,6 +39,9 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.12.0: step 9: VR Portal's games run here through an adapter, unchanged: Skeet VR, Fruit Slicer, the Planetary
+  Atlas, Sky, Zombie Siege and Sailing. A game runs in a frame, lent the camera, the sound and the motion sensor;
+  looking down at your feet or holding the viewer's button comes back.
 - 0.11.2: Start pressed straight after Stop works (it could make a second drawing thread that replaced the first).
 - 0.11.1: Stop lets go of the last camera picture before closing the drawing thread (GitHub's first checks found it).
 - 0.11.0: step 8, the checks: a quick set and a matching set (what is drawn, side by side with VR Portal's own
@@ -101,7 +104,8 @@ that asks to watch waits until it is allowed on the phone.
 
 Two sets of checks run before each change is published and again on GitHub after it: a quick set (the app starts,
 draws, opens and closes its windows, picks by pinch, rest and the viewer's button, and its tools work), and a matching
-set, in which each scene and each tile style is drawn beside VR Portal's own and compared pixel by pixel.
+set, in which each scene and each tile style is drawn beside VR Portal's own and compared pixel by pixel. A third set
+plays VR Portal's games here.
 
 ## Requirements
 
