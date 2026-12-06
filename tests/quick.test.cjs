@@ -141,6 +141,13 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.waitForFunction(() => (window.__app.stats.selftest || []).length >= 10 && window.__app.stats.windows && window.__app.stats.windows.open === 'Self-test', null, { timeout: 40000 }).catch(() => {});
     const st = (await S(p)).selftest || [];
     ok('Self-test: a bot goes through the home, each scene, the 3D viewer and Blocks, and measures each (its figures in the report)', st.length >= 10 && st.slice(1).every((l) => /: \d+ pictures a second, \d+% late, worst gap \d+ ms/.test(l)) && st.slice(1).every((l) => !/: 0 pictures a second/.test(l)) && /Blocks/.test(st.join(' ')), st.slice(0, 3).concat(st.length > 3 ? ['...', st[st.length - 1]] : []));
+    // Room measure: a pinch on the floor marks a corner at the distance the eye height and the angle give; a pinch level
+    // with the eyes marks nothing; the marks are kept under VR Portal's own name
+    await p.evaluate(() => { localStorage.removeItem('vrRoom'); window.__app.test({ close: true }); window.__app.look(0, 0); }); await wait(600);
+    await p.evaluate(() => window.__app.test({ open: 'Room measure' })); await wait(1000);
+    for (const [y, pi] of [[30, -35], [-30, -35], [-30, -20], [0, 10]]) { await p.evaluate(([y, pi]) => window.__app.look(y, pi), [y, pi]); await wait(600); await p.mouse.click(426, 196); await wait(500); }
+    const roomKept = await p.evaluate(() => JSON.parse(localStorage.getItem('vrRoom') || 'null')), want = +(1.2 / Math.tan((35 * Math.PI) / 180)).toFixed(2);
+    ok('Room measure: a pinch on the floor marks a corner (1.2 m eye height, 35 degrees down: ' + want + ' m), one level with the eyes marks nothing, and the marks are kept', !!roomKept && roomKept.pts.length === 3 && Math.abs(roomKept.pts[0].d - want) < 0.02 && roomKept.pts[2].d > roomKept.pts[0].d, roomKept && roomKept.pts.map((q) => q.d));
     await p.evaluate(() => window.__app.stop()); const lines = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)), rep = lines.find((l) => l.startsWith('Blocks:')) || '', tl = lines.find((l) => l.startsWith('Try-out:')) || '';
     ok('Blocks: the table goes with its window, and the report counts what was done', !shut.on && shut.count === 4 && /opened 1 times; 4 placed, 1 removed, 2 undone; 4 on the table/.test(rep), { on: shut.on, rep });
     ok('Try-out: an answer is kept on the phone (apart from VR Portal’s) and goes out in the report', !!tk && Object.keys(tk.said).length === 2 && /^Try-out: answered 2 of \d+ :: keep: [\w-]+ \| remove: [\w-]+$/.test(tl), { kept: tk && tk.said, line: tl });

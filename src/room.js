@@ -1,0 +1,59 @@
+// Room measure, for the drawing thread: aim at the foot of a corner (where the wall meets the floor) and pinch, and a mark
+// stands there, as a gold post; from your eye height and how far down you look, how far away it is. The window says the
+// corners' distances, the walls' lengths between them, and the floor inside the marks. Eye lower / Eye higher set your
+// eye height above the floor (every mark moves out or in along its own direction: the angles were what was measured).
+// It is VR Portal's own Room measure (written in its home page, not in a part of its engine, so its working is brought
+// here as it is), kept under its own saved name (vrRoom), so the marks made in one are there in the other.
+// Not here yet: the plan seen from above that VR Portal draws in the window.
+// makeRoom(THREE, scene, cam, saved, onSave) -> { app(), choose(id), open(), close(), on, mark(), stats(), state }
+
+export function makeRoom(THREE, scene, cam, saved, onSave) {
+  const R = { h: saved && isFinite(saved.h) ? +saved.h : 1.2, pts: Array.isArray(saved && saved.pts) ? saved.pts.filter((q) => q && isFinite(q.d) && isFinite(q.yaw)).slice(0, 12) : [], on: false, marks: 0, said: '' };
+  const posts = new THREE.Group(); posts.visible = false; scene.add(posts);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffd88a, depthTest: false, transparent: true, opacity: 0.9 });
+  const lineG = new THREE.CylinderGeometry(0.012, 0.012, 2.4, 6), footG = new THREE.SphereGeometry(0.05, 10, 8);
+  const sync = () => {
+    while (posts.children.length > R.pts.length) posts.remove(posts.children[posts.children.length - 1]);
+    while (posts.children.length < R.pts.length) { const g = new THREE.Group(), line = new THREE.Mesh(lineG, mat), foot = new THREE.Mesh(footG, mat); line.position.y = 1.2; g.add(line); g.add(foot); g.renderOrder = 20; line.renderOrder = foot.renderOrder = 20; posts.add(g); }
+    R.pts.forEach((q, i) => { posts.children[i].position.set(q.x, -R.h, q.z); posts.children[i].updateMatrixWorld(true); });
+    onSave({ h: R.h, pts: R.pts });
+  };
+  const span = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const walls = () => R.pts.slice(1).map((pt, i) => +span(R.pts[i], pt).toFixed(2));
+  const area = () => { const P = R.pts; if (P.length < 3) return 0; let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a.x * b.z - b.x * a.z; } return +Math.abs(s / 2).toFixed(2); };
+  const rescale = (was) => { R.pts.forEach((q) => { const d = (q.d * R.h) / was; q.d = +d.toFixed(3); q.x = +(Math.sin(q.yaw) * d).toFixed(3); q.z = +(-Math.cos(q.yaw) * d).toFixed(3); }); sync(); };
+  const f = new THREE.Vector3();
+  const api = {
+    state: R,
+    get on() { return R.on; },
+    open() { R.on = true; posts.visible = true; R.said = 'Aim at the foot of a corner and pinch.'; sync(); },
+    close() { R.on = false; posts.visible = false; },
+    // the ring is where it is: if that is below level, a mark is made there on the floor
+    mark() {
+      cam.updateMatrixWorld(); cam.getWorldDirection(f);
+      const down = -Math.asin(Math.max(-1, Math.min(1, f.y))), yaw = Math.atan2(f.x, -f.z);
+      if (down < (4 * Math.PI) / 180) { R.said = 'Aim lower, at where the wall meets the floor.'; return false; }
+      if (R.pts.length >= 12) { R.said = 'Twelve marks is the most.'; return false; }
+      const d = R.h / Math.tan(down);
+      R.pts.push({ d: +d.toFixed(3), yaw: +yaw.toFixed(4), x: +(Math.sin(yaw) * d).toFixed(3), z: +(-Math.cos(yaw) * d).toFixed(3) });
+      R.marks++; R.said = 'Corner ' + R.pts.length + ': ' + d.toFixed(2) + ' m away.'; sync(); return true;
+    },
+    app() {
+      const P = R.pts, NL = String.fromCharCode(10), L = ['Eye height ' + R.h.toFixed(2) + ' m. ' + R.said];
+      if (P.length) L.push('Corners: ' + P.map((q) => q.d.toFixed(1)).join(', ') + ' m away');
+      if (P.length > 1) L.push('Walls: ' + walls().map((v) => v.toFixed(1)).join(', ') + ' m');
+      if (P.length > 2) L.push('Floor inside the marks: ' + area().toFixed(1) + ' square m');
+      return { name: 'Room measure', width: 44, pitchShift: 14, about: L.join(NL), /* (a little above the line of sight: the floor below stays clear to aim at) */
+        buttons: [{ id: 'room:lower', label: 'Eye lower' }, { id: 'room:higher', label: 'Eye higher' }, { id: 'room:undo', label: 'Undo' }, { id: 'room:clear', label: 'Clear' }] };
+    },
+    choose(id) {
+      const was = R.h;
+      if (id === 'room:lower') { R.h = Math.max(0.6, +(R.h - 0.05).toFixed(2)); rescale(was); }
+      else if (id === 'room:higher') { R.h = Math.min(2.2, +(R.h + 0.05).toFixed(2)); rescale(was); }
+      else if (id === 'room:undo') { R.pts.pop(); sync(); }
+      else if (id === 'room:clear') { R.pts.length = 0; sync(); }
+    },
+    stats() { return { marks: R.marks, corners: R.pts.length, h: R.h, area: area(), on: R.on }; },
+  };
+  return api;
+}

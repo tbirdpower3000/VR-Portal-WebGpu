@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.21.0: Room measure, as in VR Portal: look at the foot of a corner and pinch; gold posts stand at the marks, and
+  the window gives the corners' distances, the walls and the floor's area. The marks are shared with VR Portal.
 - 0.20.0: Self-test, as in VR Portal: a bot goes through the home, each scene, the 3D viewer and Blocks, and
   measures how smoothly this phone draws each; the figures go out in the report.
 - 0.19.0: Try-out, as in VR Portal: what is waiting to be tried on the phone, one thing at a time in the viewer,
