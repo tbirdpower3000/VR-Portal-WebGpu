@@ -132,12 +132,19 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.evaluate(() => window.__app.look(60, 0)); await wait(1500); const aside = (await S(p)).aimed;
     await p.evaluate(() => window.__app.test({ recenter: true })); await wait(1100); const rc1 = await S(p); await wait(2500); const rc2 = await S(p); /* (the note stands in front for 1.8 s, and the numbers come once a second) */
     ok('Recenter: where you face becomes straight ahead (the middle tile in front again), a note says so and goes by itself, and the view is not thrown', !!mid && aside !== mid && rc2.aimed === mid && rc1.windows.open === 'Straight ahead set' && !rc2.windows.open && rc1.turnRate < 20, { mid, aside, after: rc2.aimed, note: rc1.windows.open, turnRate: rc1.turnRate });
-    await p.evaluate(() => window.__app.stop()); const rep = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)).find((l) => l.startsWith('Blocks:')) || '';
+    // Try-out: this rebuild's list, one thing at a time; an answer is kept and goes out in the report's line
+    await p.evaluate(() => window.__app.test({ open: 'Try-out' })); await wait(1500);
+    await p.evaluate(() => window.__app.test({ choose: 'try:keep' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:skip' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:remove' })); await wait(1300);
+    const tk = await p.evaluate(() => JSON.parse(localStorage.getItem('vrwgTryout') || 'null'));
+    await p.evaluate(() => window.__app.stop()); const lines = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)), rep = lines.find((l) => l.startsWith('Blocks:')) || '', tl = lines.find((l) => l.startsWith('Try-out:')) || '';
     ok('Blocks: the table goes with its window, and the report counts what was done', !shut.on && shut.count === 4 && /opened 1 times; 4 placed, 1 removed, 2 undone; 4 on the table/.test(rep), { on: shut.on, rep });
+    ok('Try-out: an answer is kept on the phone (apart from VR Portal’s) and goes out in the report', !!tk && Object.keys(tk.said).length === 2 && /^Try-out: answered 2 of \d+ :: keep: [\w-]+ \| remove: [\w-]+$/.test(tl), { kept: tk && tk.said, line: tl });
     // a page that opens on its own (the HVAC calculator): its window offers Open, which leaves for that page
     await p.route('**/hvac-tools/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>HVAC</title>the calculator' }));
     await p.click('#go'); await p.evaluate(() => window.__app.look(0, 0)); await wait(1500);
-    await p.evaluate(() => window.__app.test({ open: 'HVAC' })); await wait(1200); const hw = (await S(p)).windows.open;
+    await p.evaluate(() => window.__app.test({ open: 'HVAC' }));
+    await p.waitForFunction(() => window.__app.stats.windows && window.__app.stats.windows.open, null, { timeout: 15000 }).catch(() => {}); /* (after a restart the numbers come once a second, later on GitHub's slower machine) */
+    const hw = ((await S(p)).windows || {}).open;
     await p.evaluate(() => window.__app.test({ choose: 'page:open' }));
     const went = await p.waitForURL(/hvac-tools\/calc\//, { timeout: 8000 }).then(() => true, () => false);
     ok('a page that opens on its own (the HVAC calculator): its window offers Open, which leaves for that page', hw === 'HVAC calculator' && went, { window: hw, url: p.url().replace(base, '') });

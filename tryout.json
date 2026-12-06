@@ -1,0 +1,65 @@
+{
+ "made": "2026-12-06",
+ "list": [
+  {
+   "id": "words-readable",
+   "thing": "Windows and their words (0.4.0 on)",
+   "how": "Pinch any tile; read its window through the lenses",
+   "look": "can every word be read without leaning in; are the buttons easy to hit"
+  },
+  {
+   "id": "viewer-depth",
+   "thing": "The 3D viewer (0.9.0)",
+   "how": "Pinch the 3D viewer tile; pinch on the model and turn your head",
+   "look": "does the model look solid, at its true depth, in both eyes; does it turn with your head"
+  },
+  {
+   "id": "bird-tracker-sky",
+   "thing": "The Bird tracker on a real sky (0.7.0)",
+   "how": "Outside: Bird tracker > On, the camera at open sky",
+   "look": "are birds ringed, gold once sure; is the view still smooth; paste the report"
+  },
+  {
+   "id": "webcam-obs",
+   "thing": "The Webcam to OBS over Wi-Fi (0.8.0; VR Portal 2.99.13)",
+   "how": "Webcam > Start sending; the code in OBS's Browser source; Allow on the phone",
+   "look": "does the picture reach OBS; if not, what the small line under the PC page's status says"
+  },
+  {
+   "id": "games-inside",
+   "thing": "VR Portal's games played here (0.12.0)",
+   "how": "Pinch a game's tile, then Play; to come back, look down at your feet or hold the button",
+   "look": "does each game start at once with no start page; does looking down bring you home"
+  },
+  {
+   "id": "hands-lent",
+   "thing": "The hand finder lent to the games (0.13.0)",
+   "how": "Play Zombie Siege or Skeet with your hand",
+   "look": "does the game start faster; is the hand found as well as in VR Portal"
+  },
+  {
+   "id": "game-choices",
+   "thing": "A game's own choices on its window (0.14.0)",
+   "how": "Zombie Siege's tile: its six choices, then Play",
+   "look": "can the choices be read and picked; does the game start the way they say"
+  },
+  {
+   "id": "stream-games",
+   "thing": "Streaming a game (0.15.0)",
+   "how": "Webcam sending What you see, then play a game",
+   "look": "does the PC show the game, and the home again after"
+  },
+  {
+   "id": "blocks",
+   "thing": "Blocks (0.16.0)",
+   "how": "Pinch the Blocks tile; look at the table and pinch",
+   "look": "does each block show where you looked; is there no pause when it opens"
+  },
+  {
+   "id": "recenter",
+   "thing": "Recenter (0.17.0)",
+   "how": "Turn aside, then pinch the Recenter tile",
+   "look": "are the tiles straight in front after; does the view not jump"
+  }
+ ]
+}

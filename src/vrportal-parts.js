@@ -4,7 +4,7 @@
 // (OffscreenCanvas, since a background thread has no page), the thread's own font list, the saved settings, and D.
 // loadVRPortal(THREE, saved, onSave, files?) -> VRE      saved: VR Portal's saved settings (vrStyle, ...)
 
-const ALL = ['01-sizes.js', '13-styles.js', '14-icons.js', '15-type.js', '18-viewer.js', '20-blocks.js', '26-badge.js', '27-tile.js', '28-water.js', '29-notebook.js', '30-inkworld.js', '06-home-card.js'];
+const ALL = ['01-sizes.js', '13-styles.js', '14-icons.js', '15-type.js', '18-viewer.js', '20-blocks.js', '32-tryout.js', '26-badge.js', '27-tile.js', '28-water.js', '29-notebook.js', '30-inkworld.js', '06-home-card.js'];
 const SITE = 'https://tbirdpower3000.github.io/VR-Portal/v2/vr-engine.js'; // (where VR Portal's engine lives: its typefaces are found beside it, in ../fonts/)
 
 export async function loadVRPortal(THREE, saved = {}, onSave = () => {}, files = ALL) {

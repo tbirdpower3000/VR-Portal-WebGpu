@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.19.0: Try-out, as in VR Portal: what is waiting to be tried on the phone, one thing at a time in the viewer,
+  answered Good, Needs work or Remove; the answers go out in the report. The list is this version's own (tryout.json).
 - 0.18.0: the HVAC calculator's tile offers Open, which leaves for its own page, as in VR Portal.
 - 0.17.0: Recenter: pinch its tile and where you face becomes straight ahead, with a short note, as in VR Portal.
   The view no longer jumps past where you look when straight ahead is set afresh (also on coming back from a game).
