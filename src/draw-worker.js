@@ -209,6 +209,7 @@ function surroundingsApp() { const s = surr.state, v = s.value, scn = surr.label
     { id: 'scene', label: 'Scene', selected: !s.dark && v === 1 }, { id: 'black', label: 'Black', selected: s.dark },
     { id: 'next', label: scn, wide: true }] }; }
 function choose(id) {
+  if (id.startsWith('opt:')) { chooseOpt(id); return; }
   if (id === 'game:play') { const a = appObj(wins.state.app); if (a && a.url) { self.postMessage({ play: { url: a.url, name: a.name } }); wins.close(); } return; } /* (the page opens it: a game's page needs a frame on the page) */
   if (wins.state.app === 'Bird tracker' && id.startsWith('sky:')) { chooseSky(id); return; }
   if (wins.state.app === '3D viewer' && id.startsWith('mod:')) { viewer.choose(id).then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); return; } /* (its words change with each choice: the window is made again where it is) */
@@ -225,7 +226,23 @@ function choose(id) {
 // ("inside": true, and a game, not a tool). Their window offers Play. A game's own choices (Skeet's aim, Fruit
 // Slicer's blade) are kept where VR Portal keeps them, so a choice made there holds here too.
 const isGame = (name) => { const a = appObj(name); return !!(a && a.kind === 'page' && a.inside && a.url && (a.group || 'games') === 'games'); };
-function gameApp(name) { const a = appObj(name); return { name, about: (a.about || '') + ' It runs right here. To come back, look down at your feet, or hold the viewer' + String.fromCharCode(8217) + 's button.', buttons: [{ id: 'game:play', label: 'Play', wide: true }] }; }
+// A game's own choices (VR Portal's apps.json: options), made on its window before Play, as on VR Portal's card: each a
+// button that says what is chosen ("Aim: Finger gun", "Both hands: on") and changes it when picked. Kept under the names
+// the game itself reads, so the game starts the way the window says. At most six, as VR Portal shows.
+let OPTS = {};
+const optsOf = (a) => (Array.isArray(a.options) ? a.options : []).filter((q) => q && typeof q.key === 'string' && /^[A-Za-z][A-Za-z0-9]{2,40}$/.test(q.key) && typeof q.label === 'string' && q.label.trim()).slice(0, 6).map((q) => {
+  const ch = Array.isArray(q.choices) ? q.choices.filter((c) => Array.isArray(c) && typeof c[0] === 'string' && typeof c[1] === 'string' && c[1].trim()).slice(0, 4).map((c) => [c[0], c[1].trim().slice(0, 18)]) : null;
+  return ch && ch.length > 1 ? { key: q.key, label: q.label.trim().slice(0, 14), choices: ch, def: ch.some((c) => c[0] === q.default) ? q.default : ch[0][0] } : { key: q.key, label: q.label.trim().slice(0, 18), def: q.default === true }; });
+const optNow = (q) => { const v = OPTS[q.key] == null ? q.def : OPTS[q.key]; return q.choices ? (q.choices.some((c) => c[0] === v) ? v : q.def) : v === true; };
+const optLabel = (q) => { const v = optNow(q); return q.label + ': ' + (q.choices ? q.choices.find((c) => c[0] === v)[1] : v ? 'on' : 'off'); };
+function gameApp(name) { const a = appObj(name), opts = optsOf(a), labels = opts.map(optLabel), longest = Math.max(0, ...labels.map((l) => l.length));
+  return { name, width: opts.length ? Math.max(34, Math.min(66, 8 + longest * 2.9)) : undefined, /* (wide enough for two choices to a row, each on one line) */
+    about: (a.about || '') + ' It runs right here. To come back, look down at your feet, or hold the viewer' + String.fromCharCode(8217) + 's button.',
+    buttons: opts.map((q, i) => ({ id: 'opt:' + q.key, label: labels[i], wide: opts.length === 1 })) /* (a lone choice takes the row) */.concat([{ id: 'game:play', label: 'Play', wide: true }]) }; }
+function chooseOpt(id) { const name = wins.state.app, q = optsOf(appObj(name)).find((x) => 'opt:' + x.key === id); if (!q) return;
+  const v = optNow(q), next = q.choices ? q.choices[(q.choices.findIndex((c) => c[0] === v) + 1) % q.choices.length][0] : !v;
+  OPTS[q.key] = next; self.postMessage({ save: { [q.key]: next } });
+  const app = gameApp(name); if (!wins.update(app)) wins.open(app, predicted, false, true); }
 function appFor(name) { if (isGame(name)) return gameApp(name); if (name === '3D viewer' && viewer) { viewer.open().then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); /* (made again where it is: its words change once the model is open) */ return viewer.app(); } if (name === 'Webcam') return webcam.app(); if (name === 'Bird tracker') return birdApp(); if (name === 'Surroundings' && surr) return surroundingsApp(); if (name === 'Settings' && VREP && tilesApi) return settingsApp();
   const a = APPS.find((x) => x.name === name) || APPS.find((x) => x.name.startsWith(name) || name.startsWith(x.name));
   return { name, about: ((a && a.about) || 'Part of VR Portal.') + String.fromCharCode(10) + 'It opens here in a later step of this rebuild; for now, look at Close and pinch.' }; }
@@ -322,7 +339,7 @@ function draw(now) {
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.canvas) {
-    saved = Object.assign({}, m.surround || {}, { style: m.style, model: m.model }); restOn = m.rest !== false; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
+    saved = Object.assign({}, m.surround || {}, { style: m.style, model: m.model }); OPTS = Object.assign({}, m.opts || {}); restOn = m.rest !== false; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
       await renderer.init(); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); renderer.autoClear = false;

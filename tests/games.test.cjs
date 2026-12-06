@@ -85,7 +85,10 @@ for (const [what, f] of [['VR Portal', path.join(VRP, 'v1', 'vr-engine.js')], ['
   }
   // ---- Zombie Siege with a gun for each hand: the two-hand finder lent, with its look for hands held apart ----
   // (Fruit Slicer's "Both hands" would do as well, but Fruit Slicer brings back its saved blade only in the iPhone app)
-  { await p.evaluate(() => { localStorage.setItem('zombieVRBoth', 'true'); localStorage.setItem('zombieVRGuns', 'true'); window.__app.handOn(); }); const own0 = ownFinder;
+  { await p.evaluate(() => { localStorage.removeItem('zombieVRBoth'); localStorage.setItem('zombieVRGuns', 'true'); window.__app.handOn(); }); const own0 = ownFinder;
+    await p.evaluate(() => window.__app.test({ open: 'Zombie Siege' })); await wait(1200); await p.evaluate(() => window.__app.test({ choose: 'opt:zombieVRBoth' })); await wait(500); /* (chosen on the game's window, as on VR Portal's card) */
+    const kept = await p.evaluate(() => localStorage.getItem('zombieVRBoth'));
+    ok('the game\'s own choices are on its window: "Both hands" picked there is kept under the name the game reads', kept === 'true', { zombieVRBoth: kept });
     const { f } = await play(); if (f) await wait(3000);
     const z = f ? await f.evaluate(() => { const H = VRE.host && VRE.host.hands2; return { lentTwo: !!(H && H.lookApart), apartLooks: H && H.apart ? H.apart.looks : 0, main: !!(H && H.apart && H.apart.main), found: window.__zombie.S.handFound || 0 }; }) : null;
     ok('with a gun for each hand, Zombie Siege uses the lent two-hand finder and its look for hands held apart, and finds the hand', !!z && z.lentTwo && z.apartLooks > 5 && z.main && z.found > 5 && ownFinder === own0, Object.assign({ loads: ownFinder - own0 }, z));

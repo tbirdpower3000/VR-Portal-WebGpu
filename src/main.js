@@ -8,7 +8,7 @@ import { makeLender } from './lend-hands.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -49,6 +49,9 @@ let handW = null, handBusy = false, handStats = { seconds: 0, looks: 0, found: 0
 // pictures. Made again after Stop, on a new canvas (a canvas is handed to a thread only once).
 // VR Portal's saved surroundings: the dial (0 room, 0.5 dimmed, 1 scene), Black, and the scene
 const got = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+// the games' own choices, as VR Portal's games keep them (skeetVRAim, fruitVRBlade, zombieVRBoth...): handed to the drawing
+// thread, which shows them on a game's window; a choice made there comes back as a save
+const gameOpts = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^[a-z]+VR[A-Z][A-Za-z0-9]*$/.test(k)) o[k] = got(k, null); } } catch (e) {} return o; };
 const saved = () => ({ value: +got('vrHomeSurround', 0) || 0, dark: !!got('vrHomeDark', false), scene: String(got('vrHomeBackdrop', 'sky')) });
 let drawReady = false, drawPrimeMs = 0, running = false, gpuBench = null;
 function readyNote() { $('handNote').textContent = drawReady && handStats.ready && skyStats.ready ? (handStats.delegate.startsWith('not running') ? 'Ready (the hand finder could not start; the rest works without it).' : 'Ready.') : 'Getting ready...'; }
@@ -68,7 +71,7 @@ function drawStart() {
     if (m.primed) { drawReady = true; drawPrimeMs = m.ms; gpuBench = m.bench; readyNote(); }
     if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.picking) stats.picking = s.picking; if (s.viewer) stats.viewer = s.viewer; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
-  const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, surround: saved(), style: String(got('vrStyle', 'glass')), model: String(got('vrHomeModel', 'headset')), rest: got('vrHomeRest', true) !== false, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES }, [off]);
+  const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, surround: saved(), style: String(got('vrStyle', 'glass')), model: String(got('vrHomeModel', 'headset')), rest: got('vrHomeRest', true) !== false, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES, opts: gameOpts() }, [off]);
 }
 
 // (step 6) The sky tracker: BirdTrack in a background thread of its own (sky-worker.js), started with the page like the
