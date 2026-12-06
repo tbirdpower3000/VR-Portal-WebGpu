@@ -157,3 +157,11 @@ Decided along the way:
   tools are on the sheet. The page now also hands the drawing thread Paint's saved brush and aim and the Tuning numbers
   (vrPaintMode, vrPaintAim, vrTune). Checked: a stroke by the head, Undo, Clear, Close (quick set); the stand-in hand
   drawing in hand mode; no pause on opening (14 ms worst). Not checked: a real hand, and both hands.
+- Video, first part (0.23.0, on the branch video until the rest is done): the owner chose the rebuild's own Video over
+  running VR Portal's 12-video.js (which reaches into VR Portal's own windows). Two YouTube players on the page, one
+  over each eye (src/video-page.js), moved at every picture to where the drawing thread works out the screen falls in
+  that eye (src/video.js, and eyeSpot in the drawing thread: the lens fitting's stretch run backwards by Newton's
+  method), each kept to its own eye's half. The window of buttons below the screen. VR Portal's saved link (vrHomeVideo)
+  plays; with none, its free film. Checked with a stand-in YouTube (quick set, four checks). Still to come: what plays
+  next (VR Portal's chooser with the owner's YouTube key) and the wall of thumbnails; the screen does not yet follow a
+  Recenter.

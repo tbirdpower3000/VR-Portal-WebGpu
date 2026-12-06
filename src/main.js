@@ -5,10 +5,11 @@
 import { makeStreamer } from './webcam-page.js';
 import { makeHost } from './games.js';
 import { makeLender } from './lend-hands.js';
+import { makeVideoPage } from './video-page.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -33,7 +34,8 @@ let autoYaw = 0, autoAgain = false; /* (the checks' stand-in head, ?auto=1, sets
 const TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0; let rot = 0;
 function fit() { const pw = innerWidth, ph = innerHeight, land = !TOUCH || pw > ph; if (land) rot = 0;
   const turned = !land && rot !== 0, w = turned ? ph : pw, h = turned ? pw : ph, st = $('view').style;
-  st.width = w + 'px'; st.height = h + 'px'; st.transform = 'translate(-50%, -50%) rotate(' + rot + 'deg)'; return { w, h, rot }; }
+  st.width = w + 'px'; st.height = h + 'px'; st.transform = 'translate(-50%, -50%) rotate(' + rot + 'deg)';
+  const vl = $('vidLayer'); if (vl) { vl.style.width = st.width; vl.style.height = st.height; vl.style.transform = st.transform; } /* (Video's players: the canvas's own size and turn) */ return { w, h, rot }; }
 const turnOf = (e) => { let s = screenAngle(); let q = fromEuler((e.beta || 0) * D, (e.alpha || 0) * D, -(e.gamma || 0) * D);
   q = mul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);
   if (TOUCH && innerHeight > innerWidth) { const ry = 2 * (q[0] * q[1] + q[3] * q[2]), nr = ry > 0.6 ? 90 : ry < -0.6 ? -90 : Math.abs(ry) < 0.3 ? 0 : rot;
@@ -73,10 +75,12 @@ function drawStart() {
     if (m.skyCtl) skyCtl(m.skyCtl);
     if (m.camCtl) camCtl(m.camCtl);
     if (m.recenter) { recenters++; recenter(); }
+    if (m.vid) { if (m.vid.open === true) vidPage.open(m.vid.half); else if (m.vid.open === false) vidPage.close(); if (m.vid.ctl) vidPage.ctl(m.vid.ctl); if (m.vid.half && m.vid.open == null) vidPage.resize(m.vid.half); }
+    if (m.vidPlace) vidPage.place(m.vidPlace);
     if (m.go) { const to = new URL(m.go.url, VRP_BASE()).href; setTimeout(() => { if (running) stop(); location.assign(to); }, 350); } /* (a page that opens on its own: this one is left, as VR Portal's home does) */
     if (m.play && !playing()) host.play(new URL(m.play.url, VRP_BASE()).href, m.play.name);
     if (m.primed) { drawReady = true; drawPrimeMs = m.ms; gpuBench = m.bench; readyNote(); }
-    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.picking) stats.picking = s.picking; if (s.viewer) stats.viewer = s.viewer; stats.blocks = s.blocks; stats.paint = s.paint; stats.tryout = s.tryout; stats.selftest = s.selftest; stats.room = s.room; stats.aimed = s.aimed; stats.turnRate = s.turnRate; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
+    if (m.stats) { const s = m.stats; stats.picks = s.picks; stats.pickName = s.pickName; stats.seconds++; stats.pictures += s.pictures; stats.late += s.late; if (handStats.ready && stats.seconds > 2) stats.worst = Math.max(stats.worst, s.worst); else stats.startWorst = Math.max(stats.startWorst || 0, s.worst); /* (the first two seconds, while drawing starts, and the hand finder's warm-up if Start came before it was ready, are counted apart) */ stats.drawMs.push(s.drawMs); stats.camFrames += s.camFrames; stats.backend = s.backend; stats.lens = s.lens; if (s.surround) stats.surround = s.surround; if (s.picking) stats.picking = s.picking; if (s.viewer) stats.viewer = s.viewer; stats.blocks = s.blocks; stats.paint = s.paint; stats.tryout = s.tryout; stats.selftest = s.selftest; stats.room = s.room; stats.video = s.video; stats.aimed = s.aimed; stats.turnRate = s.turnRate; if (s.skyMarks) stats.skyMarks = s.skyMarks; if (s.tiles) stats.tiles = s.tiles; if (s.windows) { stats.windows = s.windows; stats.hover = s.windows.hover; } if (s.font) stats.font = s.font; stats.rust = s.rust; if (s.turnRate != null) stats.rates.push(s.turnRate);
       $('live').textContent = s.pictures + ' a second' + (s.aimed ? ' · ' + s.aimed : '') + ' · ' + s.backend; } };
   const f0 = fit(); worker.postMessage({ canvas: off, w: f0.w, h: f0.h, rot: f0.rot, lens: { on: LENS.on, size: LENS.size }, surround: saved(), style: String(got('vrStyle', 'glass')), model: String(got('vrHomeModel', 'headset')), blocks: got('vrBlocks', []), kept: Object.fromEntries(['vrPaintMode', 'vrPaintAim', 'vrTune'].map((k) => [k, got(k, null)]).filter((e) => e[1] != null)), /* (Paint's brush and aim, and the Tuning numbers: VR Portal's own, read back here) */ tryout: got('vrwgTryout', null), room: got('vrRoom', null), rest: got('vrHomeRest', true) !== false, webgl: new URLSearchParams(location.search).get('webgl') === '1', dpr: Math.min(devicePixelRatio || 1, 2.5), across: 100, names: NAMES, opts: gameOpts() }, [off]);
 }
@@ -155,6 +159,7 @@ async function openCamera(vid) {
 // the motion sensor, as VR Portal's home lends them. While it plays, the rebuild draws nothing and looks for nothing.
 let audioCtx = null, headPitch = 0; const gamesPlayed = [];
 const VRP_BASE = () => new URL('../VR-Portal/', location.href); /* (VR Portal's apps.json gives each game's address from VR Portal's own place) */
+const vidPage = makeVideoPage({ layer: $('vidLayer'), link: () => String(got('vrHomeVideo', '') || ''), onState: (st) => { if (worker) worker.postMessage({ vidState: st }); } }); /* (Video's players, over the view) */
 const lender = makeLender({ video: () => video, send: (f) => { if (!handW || handBusy) return false; handBusy = true; handW.postMessage({ frame: f }, [f]); return true; }, post: (m) => { if (handW) handW.postMessage(m); } });
 const host = makeHost({ video: () => video, stream: () => stream, info: () => camInfo, audio: () => audioCtx, pitch: () => headPitch, lend: () => (handW && handStats.ready && !/^not running/.test(handStats.delegate) ? lender : null),
   onShown(g) { if (worker) worker.postMessage({ pause: true }); },
@@ -214,6 +219,7 @@ function report() {
     'Recenter: ' + (recenters ? recenters + ' times' : 'not used'),
     (stats.tryout || 'Try-out: not opened'),
     ...(stats.selftest || ['Self-test: not run']),
+    'Video: ' + (stats.video && stats.video.opened ? 'opened ' + stats.video.opened + ' times' + (stats.video.title ? '; last: ' + stats.video.title : '') + (stats.video.err ? '; ' + stats.video.err : '') : 'not used'),
     'Room measure: ' + (stats.room && stats.room.marks ? stats.room.marks + ' marks made; ' + stats.room.corners + ' corners kept, eye height ' + stats.room.h + ' m' + (stats.room.area ? ', floor ' + stats.room.area + ' square m' : '') : 'not used'),
     'Paint: ' + (stats.paint && stats.paint.opened ? 'opened ' + stats.paint.opened + ' times; ' + stats.paint.drawn + ' strokes drawn, ' + stats.paint.strokes + ' on the sheet; brush: ' + stats.paint.mode : 'not used'),
     'Blocks: ' + (stats.blocks && stats.blocks.opened ? 'opened ' + stats.blocks.opened + ' times; ' + stats.blocks.placed + ' placed, ' + stats.blocks.removed + ' removed, ' + stats.blocks.undone + ' undone; ' + stats.blocks.count + ' on the table' : 'not used'),
@@ -243,7 +249,7 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('t
 // Every file the page is made of. (Until 0.5.2 the letters, windows and surroundings were missing here, so a phone kept
 // its old copy of them: the Sky stayed black on the phone after it was mended, 5 Dec 2026. A check now fails if a
 // file in src/ is not listed.)
-const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'src/text.js', 'src/windows.js', 'src/surroundings.js', 'src/inkworld.js', 'src/tiles.js', 'src/water.js', 'src/sky-worker.js', 'src/skymarks.js', 'src/webcam.js', 'src/webcam-page.js', 'src/vrportal/44-stream.js', 'src/viewer.js', 'src/blocks.js', 'src/tryout.js', 'src/selftest.js', 'src/room.js', 'src/paint.js', 'src/vrportal/11-paint.js', 'src/vrportal/v1-hands.js', 'src/vrportal/02-pinch.js', 'src/vrportal/22-tuning.js', 'src/vrportal/41-selftest.js', 'src/vrportal/32-tryout.js', 'tryout.json', 'src/vrportal/20-blocks.js', 'src/games.js', 'src/lend-hands.js', 'src/vrportal/18-viewer.js', 'src/vrportal/v1-camera.js', 'src/vendor/birdtrack.js', 'src/vrportal-parts.js', 'src/vrportal/01-sizes.js', 'src/vrportal/06-home-card.js', 'src/vrportal/13-styles.js', 'src/vrportal/14-icons.js', 'src/vrportal/15-type.js', 'src/vrportal/26-badge.js', 'src/vrportal/27-tile.js', 'src/vrportal/28-water.js', 'src/vrportal/29-notebook.js', 'src/vrportal/30-inkworld.js', 'wasm/portal_core.wasm'];
+const PARTS = ['./', 'index.html', 'src/main.js', 'src/draw-worker.js', 'src/hand-worker.js', 'src/text.js', 'src/windows.js', 'src/surroundings.js', 'src/inkworld.js', 'src/tiles.js', 'src/water.js', 'src/sky-worker.js', 'src/skymarks.js', 'src/webcam.js', 'src/webcam-page.js', 'src/vrportal/44-stream.js', 'src/viewer.js', 'src/blocks.js', 'src/tryout.js', 'src/selftest.js', 'src/room.js', 'src/video.js', 'src/video-page.js', 'src/paint.js', 'src/vrportal/11-paint.js', 'src/vrportal/v1-hands.js', 'src/vrportal/02-pinch.js', 'src/vrportal/22-tuning.js', 'src/vrportal/41-selftest.js', 'src/vrportal/32-tryout.js', 'tryout.json', 'src/vrportal/20-blocks.js', 'src/games.js', 'src/lend-hands.js', 'src/vrportal/18-viewer.js', 'src/vrportal/v1-camera.js', 'src/vendor/birdtrack.js', 'src/vrportal-parts.js', 'src/vrportal/01-sizes.js', 'src/vrportal/06-home-card.js', 'src/vrportal/13-styles.js', 'src/vrportal/14-icons.js', 'src/vrportal/15-type.js', 'src/vrportal/26-badge.js', 'src/vrportal/27-tile.js', 'src/vrportal/28-water.js', 'src/vrportal/29-notebook.js', 'src/vrportal/30-inkworld.js', 'wasm/portal_core.wasm'];
 async function newest() { try { const m = /const VERSION = '([0-9.]+)'/.exec(await (await fetch('src/main.js?now=' + Date.now(), { cache: 'no-store' })).text()), v = m ? m[1] : '', num = (x) => x.split('.').reduce((s, p) => s * 1000 + (+p || 0), 0); return { v, newer: !!v && num(v) > num(VERSION) }; } catch (e) { return { failed: true }; } }
 async function fresh() { $('freshNote').textContent = 'Getting the newest version...'; await Promise.all(PARTS.map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload(); }
 $('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;

@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.23.0: Video, first part: a YouTube screen in the room above its window of buttons (Play, Sound, Back and On
+  10 s, Next, Size), playing the link pasted on VR Portal's start page.
 - 0.22.0: Paint, VR Portal's own: a sheet to draw on, with the head or the hand; its colours, widths, Eraser, Undo,
   Clear and Close on the strip along its foot. Its saved brush is shared with VR Portal.
 - 0.21.1: Room measure's plan seen from above, beside its window, as in VR Portal.

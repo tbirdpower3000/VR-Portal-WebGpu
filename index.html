@@ -24,6 +24,7 @@
 </head>
 <body>
 <canvas id="view"></canvas>
+<div id="vidLayer" style="position:fixed;left:50%;top:50%;width:100vw;height:100vh;transform:translate(-50%,-50%);pointer-events:none;overflow:hidden;z-index:2"></div>
 <section id="panel">
   <h1>VR Portal (WebGPU)</h1>
   <p>A rebuild of the VR Portal home screen. It draws the room through the camera, the tiles round you and the pointer, with WebGPU, in a background thread of its own; the turn of your head is predicted a moment ahead by a part written in Rust. Each eye's picture is fitted to the Cardboard's lenses, as in VR Portal.</p>
