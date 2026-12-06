@@ -46,8 +46,12 @@ for (const [what, f] of [['VR Portal', path.join(VRP, 'v1', 'vr-engine.js')], ['
       await wait(1500); const s1 = await S(); await wait(2000); const s2 = await S();
       ok('meanwhile the rebuild draws nothing (the game has the phone)', s2.pictures - s1.pictures < 10, { before: s1.pictures, after: s2.pictures });
       await p.screenshot({ path: path.join(require('os').tmpdir(), 'vrwgpu-zombie.png') });
+      const vf = await p.evaluate(() => window.__app.viewFrom());
+      ok("the Webcam's 'what you see' is the game's own picture while it plays", vf === 'game', vf);
       await p.evaluate(() => window.__app.look(0, -60)); await wait(2300);
       const back = await p.evaluate(() => ({ host: !!window.__app.host(), frames: document.querySelectorAll('iframe').length, hostObj: !!window.VRE_HOST }));
+      const vf2 = await p.evaluate(() => window.__app.viewFrom());
+      ok("back home, the Webcam's 'what you see' is the home again", vf2 === 'home', vf2);
       ok('looking down at your feet for a second and a half comes home: the frame and the host are gone', !back.host && back.frames === 0 && !back.hostObj, back);
       await p.evaluate(() => window.__app.look(0, 40)); const s3 = await S(); await wait(2500); const s4 = await S();
       ok('back home, the rebuild draws again, at least half as fast as before the game', s4.pictures - s3.pictures >= Math.max(5, rate / 2), { before: s3.pictures, after: s4.pictures, beforeTheGame: rate });

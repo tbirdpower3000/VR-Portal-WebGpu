@@ -8,7 +8,7 @@ import { makeLender } from './lend-hands.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -85,7 +85,7 @@ let camS = null, camStarts = 0;
 const camState = () => (camS ? { state: camS.state, code: camS.code, show: camS.show, asking: !!camS.asking, err: camS.err, viewers: camS.viewers, address: camS.address() } : { state: 'off', code: String(got('vrStreamCode', '') || ''), show: got('vrStreamShow', 'camera') === 'view' ? 'view' : 'camera', asking: false, err: '', viewers: 0, address: '' });
 const camTell = () => { if (worker) worker.postMessage({ camState: camState() }); };
 async function camCtl(req) {
-  if (!camS) { camS = await makeStreamer({ camera: () => stream, canvas: () => $('view'), stereo: () => true, turn: () => rot }); camS.onChange = camTell; camS.onAsk = camTell; }
+  if (!camS) { camS = await makeStreamer({ camera: () => stream, canvas: () => viewCanvas(), stereo: () => true, turn: () => rot }); camS.onChange = camTell; camS.onAsk = camTell; }
   if (req === 'start') { camStarts++; camS.start(); } else if (req === 'stop') camS.stop(); else if (req === 'show') camS.setShow(camS.show === 'view' ? 'camera' : 'view'); else if (req === 'new') camS.newCode(); else if (req === 'allow') camS.allow(); else if (req === 'refuse') camS.refuse();
   camTell();
 }
@@ -153,6 +153,7 @@ const host = makeHost({ video: () => video, stream: () => stream, info: () => ca
   onShown(g) { if (worker) worker.postMessage({ pause: true }); },
   onBack(g) { gamesPlayed.push({ name: g.name, readyMs: g.readyMs, secs: g.secs, hands: g.lent ? g.handAnswers + ' of ' + g.handLooks : '' }); yaw0 = null; if (worker) worker.postMessage({ pause: false }); } });
 const playing = () => !!host.playing;
+const viewCanvas = () => { const g = host.playing; return (g && g.shown && g.canvas && g.canvas()) || $('view'); }; /* (the Webcam's "what you see": the game's own picture while one plays) */
 async function start(auto) {
   $('msg').textContent = '';
   if (!('transferControlToOffscreen' in HTMLCanvasElement.prototype)) { $('msg').textContent = 'This browser cannot draw in a background thread (no OffscreenCanvas). Use Safari on iOS 17 or later, or a current Chrome.'; return; }
@@ -233,4 +234,4 @@ async function fresh() { $('freshNote').textContent = 'Getting the newest versio
 $('fresh').onclick = fresh; $('ver').textContent = 'Version ' + VERSION;
 newest().then((n) => { if (n.failed) return; $('freshNote').textContent = n.newer ? 'A newer version is ready (' + n.v + '). Press the button to get it.' : 'You have the newest (version ' + VERSION + ').'; if (n.newer) $('fresh').className = ''; });
 $('lensOn').checked = LENS.on; $('lensSize').value = LENS.size; $('lensSizeO').textContent = LENS.size + '%'; $('lensOn').onchange = lensSave; $('lensSize').oninput = lensSave;
-window.__app = { host: () => host.playing, game: () => gamesPlayed, handOff: () => handW && handW.postMessage({ fakeOff: true }), handOn: () => handW && handW.postMessage({ fakeOn: true }), lent: () => ({ looks: lender.looks, answers: lender.answers, found: lender.found, sent: lender.sent }), start, stop, report, stats, LENS, newest, handStats, skyStats, cam: () => camS && { state: camS.state, code: camS.code, asking: !!camS.asking, viewers: camS.viewers }, skyTruth: (t) => { const P = (skyTestCv && skyTestCv.past) || []; let best = null; for (const x of P) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; return best; }, ready: () => drawReady && handStats.ready && skyStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };
+window.__app = { host: () => host.playing, game: () => gamesPlayed, handOff: () => handW && handW.postMessage({ fakeOff: true }), handOn: () => handW && handW.postMessage({ fakeOn: true }), viewFrom: () => { const c = viewCanvas(); return c === $('view') ? 'home' : c && c.ownerDocument !== document ? 'game' : 'none'; }, lent: () => ({ looks: lender.looks, answers: lender.answers, found: lender.found, sent: lender.sent }), start, stop, report, stats, LENS, newest, handStats, skyStats, cam: () => camS && { state: camS.state, code: camS.code, asking: !!camS.asking, viewers: camS.viewers }, skyTruth: (t) => { const P = (skyTestCv && skyTestCv.past) || []; let best = null; for (const x of P) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; return best; }, ready: () => drawReady && handStats.ready && skyStats.ready, look: (y, p) => { fixedLook = y == null ? null : [y, p || 0]; }, test: (t) => worker && worker.postMessage({ test: t }) };

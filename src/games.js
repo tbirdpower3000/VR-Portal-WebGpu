@@ -31,6 +31,9 @@ export function makeHost(o) {
       fr.allow = 'camera; microphone; gyroscope; accelerometer; magnetometer; xr-spatial-tracking; autoplay; fullscreen; screen-wake-lock';
       fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:60;background:#000;opacity:0;pointer-events:none';
       G = { frame: fr, url, name, shown: false, t0: performance.now(), lookDown: true, readyMs: -1 };
+      // the game's own picture: the largest canvas showing in its page, for the Webcam's "what you see" while it plays (as
+      // VR Portal 2.99.14 does)
+      G.canvas = () => { try { let best = null, area = 0; fr.contentDocument.querySelectorAll('canvas').forEach((c) => { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area && c.width > 0 && getComputedStyle(c).display !== 'none') { area = a; best = c; } }); return best; } catch (e) { return null; } };
       let downSince = 0, pressSince = 0, hintUntil = 0;
       const watch = () => {
         if (!G || !G.shown) return;

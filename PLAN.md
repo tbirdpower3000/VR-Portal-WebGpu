@@ -121,3 +121,7 @@ Decided along the way:
   window, two to a row (a lone one takes the row), labelled as VR Portal's card labels them, and saved under the names
   the game reads, so a choice made here or in VR Portal holds in both. Checked: "Both hands" picked on Zombie Siege's
   window is saved, and the game starts with a gun for each hand.
+- Streaming the games (0.15.0): while a game plays, the Webcam's "what you see" is the game's own picture (the largest
+  canvas in its page), and the home's again after; the sending part (src/vrportal/44-stream.js, VR Portal 2.99.14's)
+  follows a change of canvas within a second. Checked live once against VR Portal's PC page: the home (dark), Sailing
+  (light) while it played, the home again; the games set checks which picture is chosen.

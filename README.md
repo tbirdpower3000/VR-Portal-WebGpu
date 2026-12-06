@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.15.0: the Webcam's "what you see" sends the game while one is playing, and the home again after (as VR Portal
+  2.99.14).
 - 0.14.0: a game's own choices are on its window, made before Play, as on VR Portal's card (Skeet's aim, Fruit
   Slicer's blade, Zombie Siege's six). They are kept where the game reads them, and shared with VR Portal.
 - 0.13.0: the games are lent the hand finder that is already running, as VR Portal's home lends its own, so a game
