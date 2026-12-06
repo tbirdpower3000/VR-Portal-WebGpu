@@ -136,6 +136,11 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.evaluate(() => window.__app.test({ open: 'Try-out' })); await wait(1500);
     await p.evaluate(() => window.__app.test({ choose: 'try:keep' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:skip' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:remove' })); await wait(1300);
     const tk = await p.evaluate(() => JSON.parse(localStorage.getItem('vrwgTryout') || 'null'));
+    // Self-test, sped up as VR Portal's checks speed it: every step run and measured, the window says it is done
+    await p.evaluate(() => window.__app.test({ selftestFast: true })); await p.evaluate(() => window.__app.test({ open: 'Self-test' })); await wait(800); await p.evaluate(() => window.__app.test({ choose: 'self:run' }));
+    await p.waitForFunction(() => (window.__app.stats.selftest || []).length >= 10 && window.__app.stats.windows && window.__app.stats.windows.open === 'Self-test', null, { timeout: 40000 }).catch(() => {});
+    const st = (await S(p)).selftest || [];
+    ok('Self-test: a bot goes through the home, each scene, the 3D viewer and Blocks, and measures each (its figures in the report)', st.length >= 10 && st.slice(1).every((l) => /: \d+ pictures a second, \d+% late, worst gap \d+ ms/.test(l)) && st.slice(1).every((l) => !/: 0 pictures a second/.test(l)) && /Blocks/.test(st.join(' ')), st.slice(0, 3).concat(st.length > 3 ? ['...', st[st.length - 1]] : []));
     await p.evaluate(() => window.__app.stop()); const lines = (await p.evaluate(() => document.getElementById('txt').value)).split(String.fromCharCode(10)), rep = lines.find((l) => l.startsWith('Blocks:')) || '', tl = lines.find((l) => l.startsWith('Try-out:')) || '';
     ok('Blocks: the table goes with its window, and the report counts what was done', !shut.on && shut.count === 4 && /opened 1 times; 4 placed, 1 removed, 2 undone; 4 on the table/.test(rep), { on: shut.on, rep });
     ok('Try-out: an answer is kept on the phone (apart from VR Portal’s) and goes out in the report', !!tk && Object.keys(tk.said).length === 2 && /^Try-out: answered 2 of \d+ :: keep: [\w-]+ \| remove: [\w-]+$/.test(tl), { kept: tk && tk.said, line: tl });

@@ -136,10 +136,14 @@ Decided along the way:
   becomes straight ahead and a short note says so. Setting straight ahead afresh (here, back from a game, the phone
   turned) jumped the head's direction, which the Rust head prediction read as a fast turn and carried the view past for
   a tenth of a second; it now forgets the readings before (head_reset, with a Rust check). Left: Video, Paint, Room
-  measure, Objects, Second screen, Self-test.
+  measure, Objects, Second screen.
 - HVAC calculator (0.18.0): a page of VR Portal's that cannot run inside a home; as in VR Portal, its window offers
   Open, which leaves for it (the browser's Back comes back).
 - Try-out (0.19.0): VR Portal's own (src/vrportal/32-tryout.js, unchanged) through src/tryout.js; the list is this
   rebuild's (tryout.json: what these sessions left waiting for the phone), its answers kept under vrwgTryout, apart
   from VR Portal's. The report's Try-out line carries them back. The list is kept by hand here (VR Portal writes its own
   from STATE.md); an answered thing is taken off it.
+- Self-test (0.20.0): VR Portal's own (src/vrportal/41-selftest.js, unchanged) run in the drawing thread through
+  src/selftest.js, so it counts the drawing thread's own pictures. Steps as VR Portal's, for what is here: the home
+  still, each scene, the 3D viewer, Blocks (VR Portal's wind tunnel, Paint and drone finder are not here yet). On this
+  PC's graphics card every step held 75 a second (the screen's own rate), none late, worst gap 14 ms.

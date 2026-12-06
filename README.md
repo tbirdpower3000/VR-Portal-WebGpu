@@ -39,6 +39,8 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.20.0: Self-test, as in VR Portal: a bot goes through the home, each scene, the 3D viewer and Blocks, and
+  measures how smoothly this phone draws each; the figures go out in the report.
 - 0.19.0: Try-out, as in VR Portal: what is waiting to be tried on the phone, one thing at a time in the viewer,
   answered Good, Needs work or Remove; the answers go out in the report. The list is this version's own (tryout.json).
 - 0.18.0: the HVAC calculator's tile offers Open, which leaves for its own page, as in VR Portal.
