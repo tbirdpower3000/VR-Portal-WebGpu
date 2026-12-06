@@ -179,3 +179,12 @@ Decided along the way:
 - Video, the tiles put away (0.23.1, the owner: "can we have tiles disappear while we are using the video app"): while
   the wall or the screen is open, the tiles (and the Water style's water) are hidden and nothing aims at them; closing
   the screen goes back to the wall, and closing the wall brings them back.
+- The VR test room's rules (0.24.0), applied to every window and to Video's wall, measured (each window reports its own
+  layout in degrees; the wall measures itself; two quick checks): capitals at least 2.3 degrees (every window had 1.9 in
+  its words and 2.0 on its buttons: the letter sizes had been set as the size of the type, of which capitals are 0.73),
+  things to pick 3 degrees across, words within 90% of their place (windows now widen to fit; Blocks' and Settings' did
+  not fit), a degree between places, nothing more than 30 degrees to the side, 15 up or 40 down (Video's lowest button
+  had been 60 down: its buttons are now on two pages, three to a row, and the window is placed by measurement under the
+  screen; the wall, 77 degrees wide, is now 62, two cards to a row, four to a page). Also: the tile highlight goes with
+  the tiles; the report has a Video placement line, because on the iPhone the picture stood small and to the left of
+  the screen (6 Dec 2026, the owner's photo; not seen here at the iPhone's size in Chrome: the next report will say why).

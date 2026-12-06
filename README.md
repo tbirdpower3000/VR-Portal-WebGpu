@@ -39,6 +39,9 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.24.0: every window's words made larger (capitals 2.3 degrees tall, the rule for reading through the lenses), and
+  windows widen to fit their buttons; Video's buttons on two pages and its window kept within easy reach; the wall of
+  videos made squarer, four to a page, with larger words.
 - 0.23.1: while Video is in use (its wall or its screen), the tiles are put away; they come back when the wall closes.
 - 0.23.0: Video: the wall of videos to choose from (YouTube's own pictures), and a YouTube screen in the room with its
   buttons below, as in VR Portal. What plays next is VR Portal's own choosing, with your YouTube key; your pasted link,

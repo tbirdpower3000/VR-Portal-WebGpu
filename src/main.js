@@ -9,7 +9,7 @@ import { makeVideoPage } from './video-page.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.23.1';
+const VERSION = '0.24.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -223,6 +223,7 @@ function report() {
     (stats.tryout || 'Try-out: not opened'),
     ...(stats.selftest || ['Self-test: not run']),
     'Video: ' + (stats.video && (stats.video.opened || (stats.wall && stats.wall.opened)) ? 'the wall opened ' + ((stats.wall && stats.wall.opened) || 0) + ' times, the screen ' + stats.video.opened + '; moved on by itself ' + stats.video.advanced + ' times; picture ' + stats.video.q + (stats.video.sharp ? ', sharpened' : '') + ', edge ' + stats.video.edge + '; ' + (stats.video.key ? 'YouTube key in use, ' + stats.video.lined + ' lined up' : 'no YouTube key') + (stats.wall ? '; thumbnails ' + stats.wall.thumbs + (stats.wall.thumbsBad ? ' (' + stats.wall.thumbsBad + ' could not be had)' : '') : '') + (stats.vidRelaid ? '; players set up afresh ' + stats.vidRelaid + ' times' : '') + (stats.video.title ? '; last: ' + stats.video.title : '') + (stats.video.err ? '; ' + stats.video.err : '') : 'not used'),
+    ...(vidPage.stats().snapshot ? ['Video placement: ' + JSON.stringify(vidPage.stats().snapshot)] : []), /* (where the players were asked to go, and where they were drawn: for the phone) */
     'Room measure: ' + (stats.room && stats.room.marks ? stats.room.marks + ' marks made; ' + stats.room.corners + ' corners kept, eye height ' + stats.room.h + ' m' + (stats.room.area ? ', floor ' + stats.room.area + ' square m' : '') : 'not used'),
     'Paint: ' + (stats.paint && stats.paint.opened ? 'opened ' + stats.paint.opened + ' times; ' + stats.paint.drawn + ' strokes drawn, ' + stats.paint.strokes + ' on the sheet; brush: ' + stats.paint.mode : 'not used'),
     'Blocks: ' + (stats.blocks && stats.blocks.opened ? 'opened ' + stats.blocks.opened + ' times; ' + stats.blocks.placed + ' placed, ' + stats.blocks.removed + ' removed, ' + stats.blocks.undone + ' undone; ' + stats.blocks.count + ' on the table' : 'not used'),

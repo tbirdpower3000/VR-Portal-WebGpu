@@ -149,8 +149,15 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.evaluate(() => window.__app.test({ open: 'Video' })); await wait(1300); const wl = (await S(p)).wall;
     const away1 = (await S(p)).tilesAway;
     ok('Video: its tile opens the wall of videos, its Up next shelf from the profile (two lined up), each card with its picture', !!wl && wl.on && wl.cards === 2 && wl.thumbs === 2, wl);
+    // the VR test room's five rules (capitals 2.3 degrees, things to pick 3 across, words within 90% of their place, a degree
+    // between places, nothing more than 30 to the side, 15 up or 40 down), on the wall and then on the Video window
+    const rule = (m) => m && m.caps >= 2.3 && m.smallest >= 3 && m.fit <= 0.9 && m.gap >= 1 && m.side <= 30 && m.highest <= 15 && m.lowest >= -40;
+    ok('Video: the wall keeps the VR test room rules for words, targets, fit, gaps and the neck', rule(wl && wl.measure), wl && wl.measure);
     await p.evaluate(() => window.__app.test({ wall: 'card0' })); await p.waitForFunction(() => window.__app.stats.video && window.__app.stats.video.ready >= 2, null, { timeout: 15000 }).catch(() => {});
-    await wait(1600); /* (the players are hidden for half a second just after they appear: see video-page.js, relayer) */
+    await wait(1600);
+    { const L = (await S(p)).windows.layout, b = L ? L.buttons : [];
+      const m = L && { caps: Math.min(L.caps.body, L.caps.button), smallest: Math.min(...b.map((x) => Math.min(x.across, x.tall))), fit: Math.max(...b.map((x) => x.fit)), gap: Math.min(L.gapAcross, L.gapDown), side: Math.max(...b.map((x) => x.side)), highest: Math.max(...b.map((x) => x.pitch)), lowest: Math.min(...b.map((x) => x.pitch)) };
+      ok('Video: its window keeps the same rules, its lowest button no more than 40 degrees down', rule(m), m); } /* (the players are hidden for half a second just after they appear: see video-page.js, relayer) */
     const lay = () => p.evaluate(() => [...document.querySelectorAll('#vidLayer > div')].map((e) => { const h = e.firstChild.getBoundingClientRect(), b = e.getBoundingClientRect(); return { vis: e.firstChild.style.visibility, cx: (h.left + h.right) / 2 - b.left, cy: (h.top + h.bottom) / 2, w: h.width, eyeW: b.width, H: innerHeight }; }));
     const v0 = await lay(); await p.evaluate(() => window.__app.look(10, 0)); await wait(700); const v1 = await lay(); await p.evaluate(() => window.__app.look(0, 0)); await wait(500);
     ok('Video: a player over each eye, on the screen, above the middle of the view, kept to its own eye', v0.length === 2 && v0.every((e) => e.vis === 'visible' && e.cx > 0 && e.cx < e.eyeW && e.cy < e.H / 2 && e.w > 50), v0);

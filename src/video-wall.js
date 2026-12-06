@@ -7,7 +7,7 @@
 // solid (a part see-through background came out far fainter than its colour), at the windows' distance.
 // makeVideoWall(THREE, scene, REC, store, fontOf) -> { open(headQ), close(), on, aim(ray), pick() -> { play: id } | 'close' | null, redraw(), state }
 
-const PW = 1600, PH = 1020, MW = 2.0, MH = (MW * PH) / PW, R = 1.25, /* (at the windows' own distance: its smallest words, 42 of its points, are then 2.4 degrees tall, over the 2.3 that reads easily) */ FIRST = 'aqz-KE-bpKQ';
+const PW = 1200, PH = 1020, MW = 1.5, MH = (MW * PH) / PW, R = 1.25, /* (1.5 m wide at the windows' own distance, 800 of its points to the metre: its words' capitals 2.4 degrees tall, and nothing to pick more than 30 degrees to the side, 15 up or 40 down: the VR test room's rules, which VR Portal's 2 m wall of six cards did not keep) */ FIRST = 'aqz-KE-bpKQ';
 const vidId = (text) => { const t = String(text || '').trim(), m = /(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/.exec(t); return m ? m[1] : /^[\w-]{11}$/.test(t) ? t : ''; };
 
 export function makeVideoWall(THREE, scene, REC, store, fontOf) {
@@ -31,20 +31,24 @@ export function makeVideoWall(THREE, scene, REC, store, fontOf) {
       if (!list.length && !ok.length) list = [{ id: FIRST, title: 'Big Buck Bunny (a free film, to try the screen)', chName: 'Blender Foundation' }]; }
     return list;
   };
-  const PER = 6, pages = () => Math.max(1, Math.ceil(shelf(W.tab).length / PER));
+  const PER = 4, pages = () => Math.max(1, Math.ceil(shelf(W.tab).length / PER));
   // the places on it, in its own points (VR Portal's, on a canvas of 1600 by 1020)
-  const SPOTS = [{ id: 'tab-next', x: 30, y: 20, w: 300, h: 78, label: 'Up next' }, { id: 'tab-again', x: 345, y: 20, w: 360, h: 78, label: 'Watch again' }, { id: 'tab-follow', x: 720, y: 20, w: 300, h: 78, label: 'Following' },
-    { id: 'prev', x: 1100, y: 20, w: 150, h: 78, label: 'Back' }, { id: 'next', x: 1260, y: 20, w: 150, h: 78, label: 'More' }, { id: 'close', x: 1420, y: 20, w: 150, h: 78, label: 'Close' }]
-    .concat([0, 1, 2, 3, 4, 5].map((i) => ({ id: 'card' + i, x: 30 + (i % 3) * 515, y: 118 + Math.floor(i / 3) * 400, w: 495, h: 384 })));
+  const SPOTS = [{ id: 'tab-next', x: 24, y: 12, w: 247, h: 86, label: 'Up next' }, { id: 'tab-again', x: 289, y: 12, w: 396, h: 86, label: 'Watch again' }, { id: 'tab-follow', x: 703, y: 12, w: 302, h: 86, label: 'Following' },
+    { id: 'prev', x: 471, y: 914, w: 157, h: 86, label: 'Back' }, { id: 'next', x: 646, y: 914, w: 165, h: 86, label: 'More' }, { id: 'close', x: 994, y: 914, w: 182, h: 86, label: 'Close' }] /* (each name no wider than 88% of its place, measured; 18 points, a degree, between places: the VR test room's rules) */
+    .concat([0, 1, 2, 3].map((i) => ({ id: 'card' + i, x: 24 + (i % 2) * 585, y: 116 + Math.floor(i / 2) * 398, w: 567, h: 380 }))); /* (two to a row, four to a page; Back, More and Close along the foot) */
   const font = (wt, px) => (fontOf ? fontOf(wt, px) : wt + ' ' + px + 'px system-ui, sans-serif');
   const lines = (text, max, n) => { const words = String(text || '').split(/\s+/), out = []; let cur = ''; words.forEach((wd) => { const t = cur ? cur + ' ' + wd : wd; if (x.measureText(t).width > max && cur) { out.push(cur); cur = wd; } else cur = t; }); if (cur) out.push(cur); return out.slice(0, n); };
   const round = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); };
   const INK = '#e9eef5';
+  // its words' size: capitals 2.4 degrees tall (the VR test room's rule is 2.3; capitals are 0.727 of the size as set):
+  // at 800 of its points to the metre and 1.25 m away, 58 points
+  const F = 58, fits = [];
   const api = {
     state: W,
     get on() { return W.on; },
     open(headQ) {
-      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(headQ), yaw = Math.atan2(f.x, -f.z), pitch = Math.max(-0.35, Math.min(0.3, Math.asin(Math.max(-1, Math.min(1, f.y)))));
+      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(headQ), yaw = Math.atan2(f.x, -f.z), pitch = Math.max((-16 * Math.PI) / 180, Math.min((-11 * Math.PI) / 180, Math.asin(Math.max(-1, Math.min(1, f.y))) - (11 * Math.PI) / 180)); /* (its middle 11 degrees below where you look, between 16 and 11 down: its shelf names then no more than 15 up, its foot no more than 40 down: the VR test room's neck rule) */
+      W.pitchDeg = (pitch * 180) / Math.PI;
       mesh.position.set(Math.sin(yaw) * Math.cos(pitch) * R, Math.sin(pitch) * R, -Math.cos(yaw) * Math.cos(pitch) * R); mesh.lookAt(0, 0, 0); mesh.updateMatrixWorld(true);
       W.on = true; W.opened++; W.hover = ''; mesh.visible = true; api.redraw();
     },
@@ -63,29 +67,34 @@ export function makeVideoWall(THREE, scene, REC, store, fontOf) {
       const v = shelf(W.tab)[W.page * PER + +h.slice(4)]; return v ? { play: v.id } : null;
     },
     redraw() {
-      x.clearRect(0, 0, PW, PH); round(0, 0, PW, PH, 36); x.fillStyle = '#0e1420'; x.fill(); x.lineWidth = 4; x.strokeStyle = 'rgba(233,238,245,0.35)'; x.stroke();
+      fits.length = 0; x.clearRect(0, 0, PW, PH); round(0, 0, PW, PH, 36); x.fillStyle = '#0e1420'; x.fill(); x.lineWidth = 4; x.strokeStyle = 'rgba(233,238,245,0.35)'; x.stroke();
       const list = shelf(W.tab), n = list.length;
       SPOTS.forEach((s) => {
         const hot = W.hover === s.id;
         if (!s.id.startsWith('card')) { round(s.x, s.y, s.w, s.h, 20); x.fillStyle = hot ? 'rgba(255,216,138,0.32)' : 'rgba(233,238,245,0.12)'; x.fill();
-          x.fillStyle = INK; x.font = font(600, 44); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s.label, s.x + s.w / 2, s.y + s.h / 2 + 2);
+          x.fillStyle = INK; x.font = font(600, F); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s.label, s.x + s.w / 2, s.y + s.h / 2 + 2); fits.push([s.label, +(x.measureText(s.label).width / s.w).toFixed(2)]);
           if (s.id === 'tab-' + W.tab) { x.fillStyle = 'rgba(255,216,138,0.9)'; x.fillRect(s.x + 18, s.y + s.h - 9, s.w - 36, 6); }
           return; }
         const v = list[W.page * PER + +s.id.slice(4)]; if (!v) return;
-        const t = thumb(v.id), px = s.x + 8, py = s.y + 8, pw = s.w - 16, ph = Math.round((pw * 9) / 16);
+        const t = thumb(v.id), pw = 420, ph = Math.round((pw * 9) / 16), px = s.x + (s.w - pw) / 2, py = s.y + 4; /* (a picture a little smaller than VR Portal's, so two lines of larger words fit under it) */
         if (hot) { round(s.x - 4, s.y - 4, s.w + 8, s.h + 8, 18); x.fillStyle = 'rgba(255,216,138,0.28)'; x.fill(); }
         if (t.bmp) x.drawImage(t.bmp, px, py, pw, ph);
         else { x.fillStyle = 'rgba(127,200,255,0.16)'; x.fillRect(px, py, pw, ph); x.fillStyle = INK; x.beginPath(); x.moveTo(px + pw / 2 - 30, py + ph / 2 - 40); x.lineTo(px + pw / 2 + 44, py + ph / 2); x.lineTo(px + pw / 2 - 30, py + ph / 2 + 40); x.closePath(); x.fill(); } /* (a play mark, drawn: the letters have no such sign) */
-        if (REC.T.seen.indexOf(v.id) >= 0) { x.fillStyle = 'rgba(8,13,26,0.78)'; x.fillRect(px, py + ph - 44, 170, 44); x.fillStyle = INK; x.font = font(600, 42); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('Watched', px + 12, py + ph - 22); }
-        x.fillStyle = INK; x.font = font(600, 44); x.textAlign = 'left'; x.textBaseline = 'top';
-        const tl = lines(v.title || 'A video (named when it plays)', pw - 8, 2); tl.forEach((ln, k) => x.fillText(ln, px + 4, py + ph + 6 + k * 48));
-        if (v.chName && tl.length < 2) { x.fillStyle = 'rgba(233,238,245,0.66)'; x.font = font(500, 42); x.fillText(lines(v.chName, pw - 8, 1)[0] || '', px + 4, py + ph + 6 + 50); }
+        if (REC.T.seen.indexOf(v.id) >= 0) { x.fillStyle = 'rgba(8,13,26,0.78)'; x.fillRect(px, py + ph - 64, 250, 64); x.fillStyle = INK; x.font = font(600, F); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('Watched', px + 12, py + ph - 32); }
+        x.fillStyle = INK; x.font = font(600, F); x.textAlign = 'left'; x.textBaseline = 'top';
+        const tl = lines(v.title || 'A video (named when it plays)', s.w - 16, 2); tl.forEach((ln, k) => x.fillText(ln, s.x + 8, py + ph + 6 + k * (F + 6)));
+        if (v.chName && tl.length < 2) { x.fillStyle = 'rgba(233,238,245,0.66)'; x.font = font(500, F); x.fillText(lines(v.chName, s.w - 16, 1)[0] || '', s.x + 8, py + ph + 6 + F + 6); }
       });
-      x.fillStyle = 'rgba(233,238,245,0.7)'; x.font = font(500, 42); x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(n ? 'Page ' + (W.page + 1) + ' of ' + pages() : '', 1570, 965); /* (below the cards, clear of the shelves' names) */
-      if (!n) { x.fillStyle = INK; x.font = font(500, 48); x.textAlign = 'left'; x.textBaseline = 'top'; (W.tab === 'again' ? ['Nothing watched yet.'] : W.tab === 'follow' ? ['No channels followed yet.', 'Pick More like this while a video plays.'] : ['Nothing is lined up.', 'Add a YouTube key on VR Portal' + String.fromCharCode(8217) + 's start page.']).forEach((l, k) => x.fillText(l, 60, 160 + k * 64)); }
+      x.fillStyle = 'rgba(233,238,245,0.7)'; x.font = font(500, F); x.textAlign = 'right'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText(n ? 'Page ' + (W.page + 1) + ' of ' + pages() : '', 30, 957); /* (below the cards, clear of the shelves' names) */
+      if (!n) { x.fillStyle = INK; x.font = font(500, F); x.textAlign = 'left'; x.textBaseline = 'top'; (W.tab === 'again' ? ['Nothing watched yet.'] : W.tab === 'follow' ? ['No channels followed yet.', 'Pick More like this while a video plays.'] : ['Nothing is lined up.', 'Add a YouTube key on VR Portal' + String.fromCharCode(8217) + 's start page.']).forEach((l, k) => x.fillText(l, 60, 160 + k * 64)); }
       tex.needsUpdate = true;
     },
-    stats() { return { opened: W.opened, on: W.on, tab: W.tab, cards: shelf(W.tab).length, thumbs: W.thumbs, thumbsBad: W.thumbsBad }; },
+    // measured, as the windows measure themselves: its smallest capitals in degrees, its widest words against their place
+    measure() { const capDeg = (2 * Math.atan((F * 0.727) / (PW / MW) / 2 / R) * 180) / Math.PI; const deg = (pts) => (2 * Math.atan(pts / (PW / MW) / 2 / R) * 180) / Math.PI; let gap = 1e9; /* (the least room between any two places, side by side or one above the other) */
+      SPOTS.forEach((a, i) => SPOTS.forEach((b, j) => { if (j <= i) return; const dx = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w), dy = Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h); if (dx < 0 && dy >= 0) gap = Math.min(gap, dy); else if (dy < 0 && dx >= 0) gap = Math.min(gap, dx); }));
+      const at = (py) => +((W.pitchDeg || 0) - deg(py - PH / 2)).toFixed(1), side = Math.max(...SPOTS.map((s) => Math.abs(deg(s.x + s.w / 2 - PW / 2))));
+      return { highest: at(Math.min(...SPOTS.map((s) => s.y + s.h / 2))), lowest: at(Math.max(...SPOTS.map((s) => s.y + s.h / 2))), side: +side.toFixed(1), caps: +capDeg.toFixed(2), gap: +deg(gap).toFixed(2), smallest: +deg(Math.min(...SPOTS.map((s) => Math.min(s.w, s.h)))).toFixed(1), fit: Math.max(0, ...fits.map((f) => f[1])), fits: fits.filter((f) => f[1] > 0.8), wide: +((2 * Math.atan(MW / 2 / R) * 180) / Math.PI).toFixed(1) }; },
+    stats() { return { measure: api.measure(), opened: W.opened, on: W.on, tab: W.tab, cards: shelf(W.tab).length, thumbs: W.thumbs, thumbsBad: W.thumbsBad }; },
   };
   return api;
 }

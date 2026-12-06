@@ -77,7 +77,8 @@ export function makeVideoPage(o) {
     },
     // where each eye's player goes: its middle, its width in the canvas's points, its tilt (from the drawing thread)
     place(spots) {
-      if (!V.on || !spots) return; const [w, h] = P();
+      if (!V.on || !spots) return; const [w, h] = P(); V.spots = spots;
+      if (performance.now() - (V.snapAt || 0) > 2000) { V.snapAt = performance.now(); api.snap(); } /* (where they are, kept for the report every 2 s: not at every picture) */
       V.eyes.forEach((E, i) => { const s = spots[i], show = !!(s && s.show) && V.ready > i, vis = show ? 'visible' : 'hidden';
         if (E.hold.style.visibility !== vis) E.hold.style.visibility = vis;
         if (show) E.hold.style.transform = 'translate(' + (s.x - (i ? E.eye.offsetWidth : 0) - w / 2).toFixed(1) + 'px,' + (s.y - h / 2).toFixed(1) + 'px) rotate(' + s.roll + 'rad) scale(' + (s.w / w).toFixed(4) + ')'; });
@@ -110,7 +111,13 @@ export function makeVideoPage(o) {
     // (75, four runs of four), and it stayed. So it is done once, just after both appear, and again whenever the view is
     // found running well under its best while a video plays (the page watches, from its report).
     relayer() { if (!V.on || V.hiding) return; V.relaid++; V.hiding = true; o.layer.style.display = 'none'; setTimeout(() => { o.layer.style.display = ''; V.hiding = false; }, 500); },
-    stats() { return { jumps: V.jumps, notch: V.notch, relaid: V.relaid }; },
+    // For the report: where each eye's player was asked to go (x, y, width, in the canvas's points) and where the page
+    // really drew it and its video frame, the layer's and the screen's sizes, the iPhone's margin and Edge. On the phone
+    // (6 Dec 2026) the picture stood small and to the left of where the screen is; this says which step goes wrong.
+    snap() { try { const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+      V.snapshot = { asked: (V.spots || []).map((s) => (s && s.show ? [Math.round(s.x), Math.round(s.y), Math.round(s.w), +(s.roll || 0).toFixed(2)] : null)), drawn: V.eyes.map((E) => r(E.hold)), frames: V.eyes.map((E) => r(E.hold.querySelector('iframe') || E.hold.firstChild)),
+        layer: r(o.layer), screen: [innerWidth, innerHeight, +(devicePixelRatio || 1).toFixed(2)], notch: V.notch, edge: V.edge, q: V.q }; } catch (e) {} },
+    stats() { return { jumps: V.jumps, notch: V.notch, relaid: V.relaid, snapshot: V.snapshot || null }; },
   };
   return api;
 }

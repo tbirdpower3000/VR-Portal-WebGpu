@@ -38,7 +38,9 @@ function paint(U, c) { U.top.value.set(c.top); U.bottom.value.set(c.bottom); U.r
 export function makeWindows(THREE, font, scene) {
   const state = { open: false, app: '', opened: 0, closed: 0, hover: '' };
   let win = null, btns = [];
-  const sizes = { title: 3.4, body: 2.6, button: 2.8 }; // (letter sizes in degrees; VR Portal's least is 2.3)
+  // (letter sizes in degrees, the size of the letters as set, of which capitals are 0.727 in the Inter face: so words have
+  // capitals 2.33 degrees tall, the VR test room's rule of 2.3 and VR Portal's least; until 6 Dec 2026 1.9 and 2.0)
+  const sizes = { title: 3.6, body: 3.2, button: 3.2 };
   const BTN = { top: '#3a4a6c', bottom: '#243049', rim: '#ffffff', rimMix: 0.45, alpha: 0.96 }, SEL = Object.assign({}, BTN, { rim: GLASS.hot, rimMix: 1 });
   function close() { if (!win) return; if (state.warm) { state.warm = false; state.closed--; } scene.remove(win); win.traverse((o) => { if (o.userData.pooled) pool.push(o.material); else if (o.geometry) o.geometry.dispose(); }); win = null; btns = []; state.open = false; state.hover = ''; state.closed++; } /* (the shapes' materials go back to the pool; the words' geometry is let go) */
   // A window: app = { name, about, buttons: [{ id, label, selected, wide }] } (choices, two to a row; wide ones take a
@@ -48,7 +50,12 @@ export function makeWindows(THREE, font, scene) {
   function open(app, headQ, warm, keep) {
     const was = keep && win ? { p: win.position.clone(), q: win.quaternion.clone(), hover: state.hover } : null;
     if (win) { close(); state.closed--; } // (replacing a window is not closing one)
-    const W = deg(app.width || (app.buttons ? 34 : 30)), pad = deg(2.4), inner = W - 2 * pad; /* (wider with choices: two to a row, each on one line; an app may ask for more) */
+    // the buttons' words first, to know how wide the window must be: each button's words no wider than 88% of it (the VR
+    // test room's rule is 90%); a window is widened for them, never narrowed below what its app asks
+    const pad = deg(2.4), gapW = deg(2.0) * 0.6, colsN = Math.max(2, Math.min(4, app.cols || 2));
+    const labels = (app.buttons || []).map((b) => textMesh(THREE, font, b.label, { em: deg(sizes.button), color: GLASS.ink, align: 'center' }));
+    const need = (app.buttons || []).reduce((m, b, i) => Math.max(m, b.wide ? labels[i].userData.width / 0.88 : (labels[i].userData.width / 0.88) * colsN + gapW * (colsN - 1)), 0);
+    const W = Math.max(deg(app.width || (app.buttons ? 34 : 30)), need + 2 * pad), inner = W - 2 * pad; /* (wider with choices: two to a row, each on one line; an app may ask for more) */
     const title = textMesh(THREE, font, app.title || app.name, { /* (title: what the window says at its top, where it is not just its name) */ em: deg(sizes.title), color: GLASS.ink, maxWidth: inner });
     const body = textMesh(THREE, font, app.about || '', { em: deg(sizes.body), color: GLASS.soft, maxWidth: inner, lineHeight: 1.35 });
     const btnW = deg(11), btnH = deg(4.4), gap = deg(2.0), half = (inner - gap * 0.6) / 2;
@@ -66,13 +73,14 @@ export function makeWindows(THREE, font, scene) {
     rule.position.set(0, H / 2 - pad - title.userData.height - gap / 2, 0.001); rule.renderOrder = 11; win.add(rule);
     body.position.set(-W / 2 + pad, H / 2 - pad - title.userData.height - gap, 0.002); body.renderOrder = 12; win.add(body);
     const top = H / 2 - pad - title.userData.height - gap - body.userData.height - gap * 1.4;
-    const button = (id, label, x, y, w, selected) => {
+    const laidOut = []; /* (each button where it is, for the measured layout below) */
+    const button = (id, label, x, y, w, selected, made) => {
       const m = rounded(THREE, w, btnH, btnH / 2, selected ? SEL : BTN);
       m.position.set(x, y, 0.003); m.renderOrder = 13; win.add(m);
-      const t = textMesh(THREE, font, label, { em: deg(sizes.button), color: GLASS.ink, align: 'center' }); t.position.set(x, y, 0.005); t.renderOrder = 14; win.add(t); /* (beside the button, not in it: the button is a scaled square) */
-      m.userData.id = id; m.userData.label = t; m.userData.text = label; m.userData.selected = !!selected; btns.push(m); return m;
+      const t = made || textMesh(THREE, font, label, { em: deg(sizes.button), color: GLASS.ink, align: 'center' }); t.position.set(x, y, 0.005); t.renderOrder = 14; win.add(t); /* (beside the button, not in it: the button is a scaled square) */
+      m.userData.id = id; m.userData.label = t; m.userData.text = label; m.userData.selected = !!selected; btns.push(m); laidOut.push({ id, x, y, w, h: btnH, tw: t.userData.width }); return m;
     };
-    laid.forEach((l) => button(l.b.id, l.b.label, l.x, top - l.row * (btnH + gap * 0.5) - btnH / 2, l.w, l.b.selected));
+    laid.forEach((l) => button(l.b.id, l.b.label, l.x, top - l.row * (btnH + gap * 0.5) - btnH / 2, l.w, l.b.selected, labels[(app.buttons || []).indexOf(l.b)]));
     button('close', 'Close', 0, -H / 2 + pad + btnH / 2, btnW, false);
     if (was) { win.position.copy(was.p); win.quaternion.copy(was.q); }
     else {
@@ -84,6 +92,13 @@ export function makeWindows(THREE, font, scene) {
       win.rotateY(Math.PI); win.traverse((o) => { o.frustumCulled = false; }); scene.add(win); state.warm = true; return; }
     scene.add(win); state.open = true; state.app = app.name; state.about = app.about; state.openedAt = performance.now(); if (!was) state.opened++; /* (openedAt: when its buttons appeared, for resting: a thing that appears under the ring is not picked) */
     state.size = { titleDeg: sizes.title, bodyDeg: sizes.body, buttonDeg: sizes.button, closeAcrossDeg: 11 };
+    // The window measured, in degrees as seen from the eye (for the checks, against the VR test room's rules: capitals at
+    // least 2.3 degrees tall, things to pick at least 3 across, words no wider than 90% of their button, at least 1 degree
+    // between buttons, nothing more than 40 degrees down): capitals are 0.727 of a letter's size in the Inter face.
+    { const toDeg = (m) => (2 * Math.atan(m / 2 / DIST) * 180) / Math.PI, CAP = 0.727, wp = (Math.asin(Math.max(-1, Math.min(1, win.position.y / DIST))) * 180) / Math.PI;
+      state.layout = { pitch: +wp.toFixed(1), caps: { title: +(sizes.title * CAP).toFixed(2), body: +(sizes.body * CAP).toFixed(2), button: +(sizes.button * CAP).toFixed(2) },
+        gapAcross: +toDeg(gap * 0.6).toFixed(2), gapDown: +toDeg(gap * 0.5).toFixed(2), wide: +toDeg(W).toFixed(1), tall: +toDeg(H).toFixed(1),
+        buttons: laidOut.map((b) => ({ id: b.id, across: +toDeg(b.w).toFixed(1), tall: +toDeg(b.h).toFixed(1), fit: +(b.tw / b.w).toFixed(2), pitch: +(wp + toDeg(b.y)).toFixed(1), side: +toDeg(Math.abs(b.x)).toFixed(1) })) }; } /* (side: how far its middle is from the window's middle, as the VR test room measures it) */
     if (was && was.hover) { state.hover = ''; win.updateMatrixWorld(true); } // (the ring's button is lit again on the next look)
   }
   function lit(id, on) { const b = btns.find((x) => x.userData.id === id); if (!b) return; paint(b.userData.U, b.userData.selected ? SEL : BTN); if (on) { b.userData.U.top.value.set(GLASS.hot); b.userData.U.bottom.value.set('#e9b860'); } b.userData.label.material = material(font, on ? GLASS.hotInk : GLASS.ink); }
@@ -105,5 +120,9 @@ export function makeWindows(THREE, font, scene) {
   }
   // where the open window is, and its size (for the Water style's burst)
   const current = () => (win ? { pos: win.position.clone(), quat: win.quaternion.clone(), w: win.children[0].scale.x, h: win.children[0].scale.y } : null);
-  return { open, close, aim, update, current, state };
+  // the open window moved to stand at this yaw (radians) and pitch (degrees), facing you; its measured layout moved with it
+  function moveTo(yaw, pitchDeg) { if (!win) return; const pitch = (pitchDeg * Math.PI) / 180, was = state.layout ? state.layout.pitch : 0;
+    win.position.set(Math.sin(yaw) * Math.cos(pitch) * DIST, Math.sin(pitch) * DIST, -Math.cos(yaw) * Math.cos(pitch) * DIST); win.lookAt(0, 0, 0); win.updateMatrixWorld(true);
+    if (state.layout) { const d = pitchDeg - was; state.layout.pitch = +pitchDeg.toFixed(1); state.layout.buttons.forEach((b) => { b.pitch = +(b.pitch + d).toFixed(1); }); } }
+  return { open, close, aim, update, current, moveTo, state };
 }
