@@ -6,7 +6,7 @@ import { makeStreamer } from './webcam-page.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.11.1';
+const VERSION = '0.11.2';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();
@@ -173,7 +173,7 @@ function send(q) { if (!running || !worker) return; const t = abs(); worker.post
 let fixedLook = null; // (for the checks: hold the head still at [yaw, pitch] degrees, left and up positive)
 let tapWired = false;
 let camSize = '-'; // (read while the camera is on: after Stop it is 0 by 0)
-function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { const h = handW; handW = null; setTimeout(() => { h.terminate(); handStart(); }, 200); } /* (a moment first, so a picture it was given is looked at and let go) */ running = false; if (camS) camS.stop(); if (skyOn) skyCtl({ on: false, res: +got('vrSkyRes', 0) || 0 }); if (worker) { const w = worker; worker = null; w.postMessage({ stop: true }); setTimeout(() => { w.terminate(); drawStart(); }, 200); } /* (told to stop and let go of the camera picture it holds, then ended: a thread ended holding one left it to the browser to throw away, which the browser counts as an error) */ if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
+function stop() { if (video && video.videoWidth) camSize = video.videoWidth + 'x' + video.videoHeight; if (handW) { const h = handW; handW = null; handStats.ready = false; setTimeout(() => { h.terminate(); if (!handW) handStart(); }, 200); } /* (a moment first, so a picture it was given is looked at and let go) */ running = false; if (camS) camS.stop(); if (skyOn) skyCtl({ on: false, res: +got('vrSkyRes', 0) || 0 }); if (worker) { const w = worker; worker = null; drawReady = false; readyNote(); w.postMessage({ stop: true }); setTimeout(() => { w.terminate(); if (!worker) drawStart(); }, 200); } /* (not Ready until the new one is made; and made only if a Start has not made one already: a Start pressed in this moment had made one, then this a second that replaced it, 6 Dec 2026, GitHub's checks) */ /* (told to stop and let go of the camera picture it holds, then ended: a thread ended holding one left it to the browser to throw away, which the browser counts as an error) */ if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('bar').hidden = true; $('panel').hidden = false; $('out').hidden = false; $('txt').value = report(); }
 function report() {
   const secs = Math.max(1, stats.seconds), d = stats.drawMs.slice().sort((a, b) => a - b), pg = page.gaps.slice().sort((a, b) => a - b), r = stats.rates.slice().sort((a, b) => a - b);
   return ['VR Portal (WebGPU) report, version ' + VERSION + ', ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',

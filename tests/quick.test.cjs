@@ -73,6 +73,9 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     ok('the report says nothing could not be made', !/could not be (made|loaded)/.test(rep));
     await p.waitForFunction(() => window.__app.ready(), null, { timeout: 90000 }); await p.click('#go'); await wait(3500);
     s = await S(p); ok('a second Start after Stop draws again, with a report of its own', s.seconds >= 2 && s.pictures > 0 && s.picking.by.tap === 0, { seconds: s.seconds, tap: s.picking && s.picking.by.tap });
+    // (0.11.2) Start pressed at once after Stop, before the next drawing thread is made: GitHub's checks found two made, the second replacing the first
+    await p.evaluate(() => { window.__app.stop(); window.__app.start(true); }); await wait(4000);
+    s = await S(p); ok('Start pressed at once after Stop draws too', s.seconds >= 2 && s.pictures > 0, { seconds: s.seconds, pictures: s.pictures });
     await p.evaluate(() => window.__app.stop()); await ctx.close(); }
 
   // ---- 2. the phone on its side, the screen upright (rotation lock) ----
