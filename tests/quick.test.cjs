@@ -190,6 +190,11 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     { const c = await p.evaluate(() => window.__app.camNow()), hd = await p.evaluate(() => localStorage.getItem('vrHomeCam1080'));
       await p.evaluate(() => window.__app.test({ choose: 'set:cam' })); await wait(3000); await p.evaluate(() => window.__app.test({ choose: 'set:hd' })); await wait(1500); const back = await p.evaluate(() => window.__app.camNow());
       ok('Settings: Camera picture 1080p and Camera front, kept under VR Portal’s names; back again after', c.front && c.across === 68 && hd === 'true' && !back.front && back.switches === 4, { then: c, hd, back }); }
+    // Settings > Layout: the Wall (VR Portal's arrangement, made here) and back to the rows, every tile where it was; kept as vrHomeLayout
+    await p.evaluate(() => window.__app.look(0, 0)); await wait(1300); const rowAim = (await S(p)).aimed;
+    await p.evaluate(() => window.__app.test({ choose: 'set:layout' })); await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const wl2 = (await S(p)).layout, kept1 = await p.evaluate(() => localStorage.getItem('vrHomeLayout'));
+    await p.evaluate(() => window.__app.test({ open: 'Settings' })); await wait(700); await p.evaluate(() => window.__app.test({ choose: 'set:layout' })); await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const back2 = await S(p);
+    ok('Settings: Layout Wall sets every tile on the wall (none left out, the clock drawn), and Rows puts them back; kept as VR Portal keeps it', wl2 && wl2.on && wl2.hidden === 0 && !!wl2.clock && kept1 === '"wall"' && !back2.layout.on && back2.aimed === rowAim, { wall: wl2, kept: kept1, rowsAim: [rowAim, back2.aimed] });
     await p.evaluate(() => window.__app.test({ close: true })); await wait(500);
     // Try-out: this rebuild's list, one thing at a time; an answer is kept and goes out in the report's line
     await p.evaluate(() => window.__app.test({ open: 'Try-out' })); await wait(1500);

@@ -194,3 +194,11 @@ Decided along the way:
   measurement just under the frame (lowest button 38 degrees down). Found by the new check: closing the viewer's window
   any way but its own Close left the model open (and so the tiles away); the model now goes with its window, as
   Blocks and Video do.
+- Settings (0.26.0), VR Portal's choices that the rebuild had none of: Style (one button stepping through), Layout (Rows,
+  or the Wall: src/tile-wall.js, VR Portal's arrangement made here, as its 17-wall.js needs VR Portal's own home of tiles;
+  sized to the VR test room's rules: tiles at 85%, 72 degrees across, top row 14 up, the bar 33 down; Continue holds the
+  tile last opened, the time and date, and Try-out and Self-test, which VR Portal's wall has no place for; a saved
+  'wheel', VR Portal's newer layout, shows as Rows), Camera (back or front: the page reopens it; the front is mirrored, as
+  in VR Portal), Camera picture (720p or 1080p, asked of the camera that is open), Rest to pick. All kept under VR
+  Portal's own names. Not here: VR Portal's other Settings (Hands, Two hands, Depth, Gestures, Floor lines, Finger
+  brush, Show my hand, Lead the search, Dev view, Status, About, Tuning).

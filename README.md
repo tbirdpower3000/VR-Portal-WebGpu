@@ -39,6 +39,9 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.26.0: Settings, as VR Portal's: the style, Layout (the tiles in rows, or the Wall: Continue, Games and Tools panels
+  with the home's own tiles beneath and a clock), the back or front camera, the camera picture at 720p or 1080p, and
+  Rest to pick. Each is shared with VR Portal.
 - 0.25.0: the 3D viewer's model stands in a window of its own, a glass frame with its name on top, and the tiles are
   put away while it is open; its buttons sit just under it, within easy reach.
 - 0.24.0: every window's words made larger (capitals 2.3 degrees tall, the rule for reading through the lenses), and
