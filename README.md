@@ -39,6 +39,7 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.28.0: Each tool (Blocks, Video, Paint, Room measure, Objects, 3D viewer, Bird tracker) now has the room to itself: the tiles step away while its window is open and come back when you close it. The home's own windows, such as Settings and Webcam, still open over the tiles. When the tiles come back, the tile under the ring is not opened until you look away from it and back. Fixed: Blocks no longer reopens its window three seconds after a Clear if you have closed it.
 - 0.27.0: Settings tidied into four sections (Controls, Look, Camera, About this app), each with only a few choices and a Back button. New choices, kept under VR Portal's own names: Hands (on or off), Show my hand, Finger brush (Paint), and Depth (the tile you aim at stands a little nearer). A Status page (pictures a second, the hand, the camera, the version) and an About page. A switch that is on now has a lighter face; gold is kept for the button you are aiming at.
 - 0.26.0: Settings, as VR Portal's: the style, Layout (the tiles in rows, or the Wall: Continue, Games and Tools panels
   with the home's own tiles beneath and a clock), the back or front camera, the camera picture at 720p or 1080p, and

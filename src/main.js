@@ -9,7 +9,7 @@ import { makeVideoPage } from './video-page.js';
 const $ = (id) => document.getElementById(id), D = Math.PI / 180;
 const NAMES = ['Skeet VR', 'Fruit Slicer', 'Planetary Atlas', 'Sky', 'Blocks', 'Zombie Siege', 'Sailing', 'Video', 'Paint', 'Room measure', 'Objects', '3D viewer', 'HVAC', 'Bird tracker', 'Surroundings', 'Recenter', 'Second screen', 'Webcam', 'Settings', 'Try-out', 'Self-test'];
 const abs = () => performance.timeOrigin + performance.now();
-const VERSION = '0.27.0';
+const VERSION = '0.28.0';
 
 // the lens settings are VR Portal's own: the same site, so the same saved settings (changing them here changes them there)
 const LENS = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('vrLens') || '{}') || {}; } catch (e) {} return { on: v.on !== false, size: Math.min(125, Math.max(80, +v.size || 100)) }; })();

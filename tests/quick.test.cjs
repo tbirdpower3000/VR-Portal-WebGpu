@@ -137,10 +137,12 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     await p.evaluate(() => window.__app.test({ close: true })); await wait(1200); const shut = await B();
     // Recenter: looking 60 degrees aside, where you face becomes straight ahead: the middle tile is in front again, a note
     // says so and goes by itself, and the head's turning speed is not thrown by the jump
+    await p.evaluate(() => window.__app.test({ rest: false })); /* (Rest to pick off for this check: a test's instant turn reads as a real one, and resting would open a tile) */
     await p.evaluate(() => window.__app.look(0, 0)); await wait(1500); const mid = (await S(p)).aimed;
     await p.evaluate(() => window.__app.look(60, 0)); await wait(1500); const aside = (await S(p)).aimed;
     await p.evaluate(() => window.__app.test({ recenter: true })); await wait(1100); const rc1 = await S(p); await wait(2500); const rc2 = await S(p); /* (the note stands in front for 1.8 s, and the numbers come once a second) */
     ok('Recenter: where you face becomes straight ahead (the middle tile in front again), a note says so and goes by itself, and the view is not thrown', !!mid && aside !== mid && rc2.aimed === mid && rc1.windows.open === 'Straight ahead set' && !rc2.windows.open && rc1.turnRate < 20, { mid, aside, after: rc2.aimed, note: rc1.windows.open, turnRate: rc1.turnRate });
+    await p.evaluate(() => window.__app.test({ rest: true }));
     // Video: its tile opens the wall of videos (VR Portal's shelves, from the profile); a card plays it on the screen: a
     // player over each eye (YouTube's, here a stand-in), above its window; it moves the right way as the head turns;
     // Pause and Play; Sound on from the first player only (two would echo); played to its end, the next is chosen by
@@ -200,6 +202,11 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
       await p.evaluate(() => window.__app.test({ choose: 'set:page:about' })); await wait(400); await p.evaluate(() => window.__app.test({ choose: 'set:aboutapp' })); await wait(700); const w3 = await W(), on = await p.evaluate(() => localStorage.getItem('vrHomeHands'));
       await p.evaluate(() => window.__app.test({ close: true })); await wait(400);
       ok('Settings: a front page of four sections, Controls with its switches, Hands off kept and reported, Status and About; each keeps the room rules', w0.open === 'Settings' && w0.layout.buttons.length <= 5 && w1.layout.buttons.length === 6 && off === 'false' && /hands off/.test(line) && on === 'true' && w2.open === 'Status' && w3.open === 'About' && [w0, w1, w2, w3].every((w) => rule2(w.layout)), { pages: [w0, w1, w2, w3].map((w) => w.open + ' ' + (w.layout ? w.layout.buttons.length : 0)), off, on, line }); }
+    // a tool made here has the room to itself (0.28.0, the owner: "in their own windows without the tiles"): the tiles step away
+    // while Blocks or Objects is open, come back on Close, and stay for the home's own windows (Settings)
+    { const away = async (n) => { await p.evaluate((n) => window.__app.test({ open: n }), n); await wait(1500); const a = (await S(p)).tilesAway; await p.evaluate(() => window.__app.test({ close: true })); await wait(1200); return [a, (await S(p)).tilesAway]; };
+      const bl = await away('Objects'), ob = await away('Bird tracker'), st = await away('Settings');
+      ok('a tool (Objects, Bird tracker) has the room to itself: the tiles step away while it is open and come back on Close; not for Settings', bl[0] === true && bl[1] === false && ob[0] === true && ob[1] === false && st[0] === false, { objects: bl, birds: ob, settings: st }); }
     // Settings > Layout: the Wall (VR Portal's arrangement, made here) and back to the rows, every tile where it was; kept as vrHomeLayout
     await p.evaluate(() => window.__app.look(0, 0)); await wait(1300); const rowAim = (await S(p)).aimed;
     await p.evaluate(() => window.__app.test({ choose: 'set:layout' })); await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const wl2 = (await S(p)).layout, kept1 = await p.evaluate(() => localStorage.getItem('vrHomeLayout'));
