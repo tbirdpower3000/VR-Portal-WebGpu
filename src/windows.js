@@ -41,7 +41,9 @@ export function makeWindows(THREE, font, scene) {
   // (letter sizes in degrees, the size of the letters as set, of which capitals are 0.727 in the Inter face: so words have
   // capitals 2.33 degrees tall, the VR test room's rule of 2.3 and VR Portal's least; until 6 Dec 2026 1.9 and 2.0)
   const sizes = { title: 3.6, body: 3.2, button: 3.2 };
-  const BTN = { top: '#3a4a6c', bottom: '#243049', rim: '#ffffff', rimMix: 0.45, alpha: 0.96 }, SEL = Object.assign({}, BTN, { rim: GLASS.hot, rimMix: 1 });
+  // a button, and one that is on (a lighter face and a brighter rim): gold is kept for one thing only, the button the ring is
+  // on (the art director's rule; until 7 Dec 2026 a switch that was on wore a gold rim too, and gold was everywhere)
+  const BTN = { top: '#3a4a6c', bottom: '#243049', rim: '#ffffff', rimMix: 0.45, alpha: 0.96 }, SEL = { top: '#5a73a6', bottom: '#3a4d78', rim: '#ffffff', rimMix: 0.85, alpha: 0.96 };
   function close() { if (!win) return; if (state.warm) { state.warm = false; state.closed--; } scene.remove(win); win.traverse((o) => { if (o.userData.pooled) pool.push(o.material); else if (o.geometry) o.geometry.dispose(); }); win = null; btns = []; state.open = false; state.hover = ''; state.closed++; } /* (the shapes' materials go back to the pool; the words' geometry is let go) */
   // A window: app = { name, about, buttons: [{ id, label, selected, wide }] } (choices, two to a row; wide ones take a
   // row of their own), with Close always last, below them. keep: made again where it is (after a choice changes it).

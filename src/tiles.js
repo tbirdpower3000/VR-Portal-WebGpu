@@ -26,6 +26,7 @@ export function makeTiles(THREE, VRE, scene, apps) {
     // a tile put at a place (yaw, pitch, in radians) and size (1 as in the rows), for another layout; home(i): back to its row
     put(i, yaw, pitch, s) { const m = group.children[i]; m.position.set(Math.sin(yaw) * Math.cos(pitch) * R, Math.sin(pitch) * R, -Math.cos(yaw) * Math.cos(pitch) * R); m.lookAt(0, 0, 0); m.scale.setScalar(s || 1); m.visible = true; m.updateMatrixWorld(true); },
     home(i) { const m = group.children[i]; api.put(i, m.userData.yaw, m.userData.pitch, 1); },
+    lift: 0, lifted: null, /* (Depth, in Settings: the tile aimed at lifted this many metres towards you, as VR Portal's home's setLift) */
     extra: null, /* (another thing to aim at as a tile: { mesh, i } (the Wall's Continue tile, which is tile i shown again)) */
     draw(i) { const m = group.children[i], t0 = performance.now(), tex = picture(VRE.card(m.userData.app)); const first = !m.material.map; if (m.material.map) m.material.map.dispose(); m.material.map = tex; if (first) { m.material.color.set(0xffffff); m.material.needsUpdate = true; } /* (only the first picture changes the material's program; marking it changed each time cost 80 ms on the first change of style) */ state.drawn++; const took = performance.now() - t0; state.ms += took; state.worst = Math.max(state.worst || 0, took); },
     drawAll() { group.children.forEach((m, i) => api.draw(i)); api.restyleOutline(); },
@@ -46,6 +47,8 @@ export function makeTiles(THREE, VRE, scene, apps) {
     aim(ray, blocked) {
       let best = -1;
       let on = null; if (!blocked) { const list = api.extra && api.extra.mesh.visible ? group.children.concat([api.extra.mesh]) : group.children, hit = ray.intersectObjects(list, false)[0]; if (hit) { best = hit.object.userData.i; on = hit.object; } }
+      if (api.lifted && api.lifted !== (on || group.children[best])) { api.lifted.position.setLength(R); api.lifted = null; } /* (Depth: the tile aimed at stands nearer; the last one goes back) */
+      if (best >= 0 && api.lift > 0 && !api.lifted) { api.lifted = on || group.children[best]; api.lifted.position.setLength(R - api.lift); }
       if (best >= 0) { const m = on || group.children[best]; outline.position.copy(m.position).multiplyScalar(0.995); outline.quaternion.copy(m.quaternion); outline.scale.copy(m.scale); outline.visible = true; } else outline.visible = false;
       return best;
     },

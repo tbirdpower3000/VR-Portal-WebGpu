@@ -39,6 +39,7 @@ shared with VR Portal.
 
 ## Versions
 
+- 0.27.0: Settings tidied into four sections (Controls, Look, Camera, About this app), each with only a few choices and a Back button. New choices, kept under VR Portal's own names: Hands (on or off), Show my hand, Finger brush (Paint), and Depth (the tile you aim at stands a little nearer). A Status page (pictures a second, the hand, the camera, the version) and an About page. A switch that is on now has a lighter face; gold is kept for the button you are aiming at.
 - 0.26.0: Settings, as VR Portal's: the style, Layout (the tiles in rows, or the Wall: Continue, Games and Tools panels
   with the home's own tiles beneath and a clock), the back or front camera, the camera picture at 720p or 1080p, and
   Rest to pick. Each is shared with VR Portal.

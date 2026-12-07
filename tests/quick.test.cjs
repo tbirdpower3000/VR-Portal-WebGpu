@@ -77,7 +77,7 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     ok('a ring held still on a tile, with no turn of the head to it, picks nothing', s.picking.by.rest === 1 && !s.windows.open, [s.picking.by, s.windows.open]);
     await p.evaluate(() => window.__app.stop());
     const rep = await p.evaluate(() => document.getElementById('txt').value);
-    const want = ['Drawn with:', 'Lens:', 'Windows:', 'Tiles:', 'Surroundings:', '3D viewer:', 'Webcam:', 'Sky tracker:', 'Picking:', 'Pictures (drawing thread):', 'Camera:', 'Hand:', 'Head:'];
+    const want = ['Drawn with:', 'Lens:', 'Windows:', 'Tiles:', 'Surroundings:', '3D viewer:', 'Webcam:', 'Sky tracker:', 'Picking:', 'Pictures (drawing thread):', 'Camera:', 'Hand:', 'Head:', 'Settings:'];
     ok('the report has each of its lines', want.every((w) => rep.split('\n').some((l) => l.startsWith(w))), want.filter((w) => !rep.includes(w)).join(', ') || null);
     ok('the report says nothing could not be made', !/could not be (made|loaded)/.test(rep));
     await p.waitForFunction(() => window.__app.ready(), null, { timeout: 90000 }); await p.click('#go'); await wait(3500);
@@ -190,6 +190,16 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     { const c = await p.evaluate(() => window.__app.camNow()), hd = await p.evaluate(() => localStorage.getItem('vrHomeCam1080'));
       await p.evaluate(() => window.__app.test({ choose: 'set:cam' })); await wait(3000); await p.evaluate(() => window.__app.test({ choose: 'set:hd' })); await wait(1500); const back = await p.evaluate(() => window.__app.camNow());
       ok('Settings: Camera picture 1080p and Camera front, kept under VR Portal’s names; back again after', c.front && c.across === 68 && hd === 'true' && !back.front && back.switches === 4, { then: c, hd, back }); }
+    // Settings in sections (0.27.0, the owner: "it feels too cluttered"): a front page of four, Controls with its switches,
+    // Hands off kept under VR Portal's name and said in the report, Status and About; every page keeps the test room's rules
+    { const W = async () => (await S(p)).windows, rule2 = (L) => { const bt = L ? L.buttons : []; return !!L && Math.min(L.caps.body, L.caps.button) >= 2.3 && Math.min(...bt.map((x) => Math.min(x.across, x.tall))) >= 3 && Math.max(...bt.map((x) => x.fit)) <= 0.9 && Math.min(L.gapAcross, L.gapDown) >= 1; };
+      await p.evaluate(() => { window.__app.test({ close: true }); window.__app.test({ open: 'Settings' }); }); await wait(900); const w0 = await W();
+      await p.evaluate(() => window.__app.test({ choose: 'set:page:controls' })); await wait(1500); const w1 = await W();
+      await p.evaluate(() => window.__app.test({ choose: 'set:hands' })); await wait(1300); const off = await p.evaluate(() => localStorage.getItem('vrHomeHands')), line = (await S(p)).setOpts || '';
+      await p.evaluate(() => window.__app.test({ choose: 'set:hands' })); await wait(500); await p.evaluate(() => window.__app.test({ choose: 'set:status' })); await wait(700); const w2 = await W();
+      await p.evaluate(() => window.__app.test({ choose: 'set:page:about' })); await wait(400); await p.evaluate(() => window.__app.test({ choose: 'set:aboutapp' })); await wait(700); const w3 = await W(), on = await p.evaluate(() => localStorage.getItem('vrHomeHands'));
+      await p.evaluate(() => window.__app.test({ close: true })); await wait(400);
+      ok('Settings: a front page of four sections, Controls with its switches, Hands off kept and reported, Status and About; each keeps the room rules', w0.open === 'Settings' && w0.layout.buttons.length <= 5 && w1.layout.buttons.length === 6 && off === 'false' && /hands off/.test(line) && on === 'true' && w2.open === 'Status' && w3.open === 'About' && [w0, w1, w2, w3].every((w) => rule2(w.layout)), { pages: [w0, w1, w2, w3].map((w) => w.open + ' ' + (w.layout ? w.layout.buttons.length : 0)), off, on, line }); }
     // Settings > Layout: the Wall (VR Portal's arrangement, made here) and back to the rows, every tile where it was; kept as vrHomeLayout
     await p.evaluate(() => window.__app.look(0, 0)); await wait(1300); const rowAim = (await S(p)).aimed;
     await p.evaluate(() => window.__app.test({ choose: 'set:layout' })); await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const wl2 = (await S(p)).layout, kept1 = await p.evaluate(() => localStorage.getItem('vrHomeLayout'));
