@@ -292,6 +292,12 @@ function choose(id) {
   if (wins.state.app === 'Bird tracker' && id.startsWith('sky:')) { chooseSky(id); return; }
   if (wins.state.app === '3D viewer' && id.startsWith('mod:')) { viewer.choose(id).then(() => { if (wins.state.app === '3D viewer') wins.open(viewer.app(), predicted, false, true); }); return; } /* (its words change with each choice: the window is made again where it is) */
   if (wins.state.app === 'Webcam' && id.startsWith('cam:')) { const req = webcam.choose(id); if (req) self.postMessage({ camCtl: req }); return; } /* (the page does it, and says how it stands) */
+  if (wins.state.app === 'Settings' && id.startsWith('set:')) { const k = id.slice(4), again = () => { const app = settingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true); };
+    if (k === 'style') { const n = VREP.styleNames; VREP.setStyle(n[(n.indexOf(VREP.styleName) + 1) % n.length]); tilesApi.restyle(); }
+    else if (k === 'rest') { restOn = !restOn; self.postMessage({ save: { vrHomeRest: restOn } }); }
+    else if (k === 'cam') self.postMessage({ camSet: { front: !camState.front } }); /* (the page switches it, and says when it is done) */
+    else if (k === 'hd') self.postMessage({ camSet: { hd: !camState.hd } });
+    again(); return; }
   if (wins.state.app === 'Settings' && id.startsWith('style:')) { VREP.setStyle(id.slice(6)); tilesApi.restyle(); const app = settingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true); return; } /* (VR Portal's setStyle saves it as vrStyle, as there) */
   if (wins.state.app !== 'Surroundings') return;
   if (id === 'room' || id === 'dim' || id === 'scene') { surr.dark(false); surr.set(id === 'room' ? 0 : id === 'dim' ? 0.5 : 1); }
@@ -392,7 +398,14 @@ function chooseSky(id) {
   self.postMessage({ skyCtl: { on: sky.on, res: sky.res } }); if (!sky.on) skyMarks.set([], 0);
   const app = birdApp(); if (!wins.update(app)) wins.open(app, predicted, false, true);
 }
-function settingsApp() { return { name: 'Settings', about: 'How the tiles look: VR Portal' + String.fromCharCode(8217) + 's styles, shared with it.', buttons: VREP.styleNames.map((n) => ({ id: 'style:' + n, label: VREP.styles[n].label, selected: n === VREP.styleName })) }; }
+// Settings, as VR Portal's: the style (one button that steps through them, as VR Portal's), the back or the front camera, the
+// camera's picture at 720p or 1080p, and Rest to pick; each kept under VR Portal's own name, so one setting serves both.
+// (VR Portal's Layout, Rows or Wall, waits: its wall needs VR Portal's home layout of tiles, which the rebuild draws its own way.)
+let camState = { front: false, hd: false, got: '' };
+function settingsApp() { const NL = String.fromCharCode(10);
+  return { name: 'Settings', width: 36, about: 'Shared with VR Portal: a change here holds there too.' + (camState.got ? NL + 'The camera gives ' + camState.got + '.' : ''), buttons: [ /* (one to a row: a narrow window, well inside the lenses' view) */
+    { id: 'set:style', label: 'Style: ' + VREP.style.label, wide: true }, { id: 'set:rest', label: 'Rest to pick: ' + (restOn ? 'on' : 'off'), selected: restOn, wide: true },
+    { id: 'set:cam', label: 'Camera: ' + (camState.front ? 'front' : 'back'), wide: true }, { id: 'set:hd', label: 'Camera picture: ' + (camState.hd ? '1080p' : '720p'), wide: true }] }; }
 
 async function prime() {
   const t0 = performance.now(); await setupTiles(); await startWindows();
@@ -446,6 +459,7 @@ function draw(now) {
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.canvas) {
+    camState.hd = !!(m.kept && m.kept.vrHomeCam1080);
     saved = Object.assign({}, m.surround || {}, { style: m.style, model: m.model, blocks: Array.isArray(m.blocks) ? m.blocks : [], kept: m.kept || {}, tryout: m.tryout || null, room: m.room || null }); OPTS = Object.assign({}, m.opts || {}); restOn = m.rest !== false; W = m.w; H = m.h; dpr = m.dpr; rot = m.rot || 0; across = m.across || across;
     try {
       renderer = new THREE.WebGPURenderer({ canvas: m.canvas, antialias: false, forceWebGL: !!m.webgl }); /* (webgl: for checking the fallback) */
@@ -458,6 +472,7 @@ self.onmessage = async (e) => {
   if (m.stop) { stopped = true; if (lastFrame) { lastFrame.close(); lastFrame = null; } } /* (Stop: the camera picture held is let go before the thread is ended) */
   if (m.frame && stopped) { if (m.frame.close) m.frame.close(); return; }
   if (m.pause != null) { paused = !!m.pause; if (!paused) { gaps.length = 0; noArm = performance.now() + 1500; } } /* (back from a game: nothing armed for a moment, as after Start) */
+  if (m.camState) { camState = m.camState; if (wins && wins.state.app === 'Settings') { const app = settingsApp(); if (!wins.update(app)) wins.open(app, predicted, false, true); } } /* (the camera as it now is: Settings says so) */
   if (m.across) across = m.across; /* (the width of the lens that opened: 100 or 68 degrees) */
   if (m.tap && going) pickNow('tap'); /* (the viewer's button) */
   if (m.go) { wantGo = true; if (cam) go(); } /* (Start; if it comes before the room is built, it waits for it) */

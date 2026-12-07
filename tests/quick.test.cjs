@@ -183,6 +183,14 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     { const v = await S(p), low = v.windows && v.windows.layout ? Math.min(...v.windows.layout.buttons.map((x) => x.pitch)) : null;
       await p.evaluate(() => window.__app.test({ close: true })); await wait(1300); const after = await S(p);
       ok('3D viewer: the model in a window of its own, the tiles put away, its buttons within 40 degrees down; all back on closing', v.viewFrame && v.tilesAway && low != null && low >= -40 && !after.viewFrame && !after.tilesAway, { frame: v.viewFrame, away: v.tilesAway, lowest: low, after: [after.viewFrame, after.tilesAway] }); }
+    // Settings, as VR Portal's: Camera picture 1080p asked of the camera that is open, Camera to the front (the room drawn at
+    // the front camera's width), each kept under VR Portal's own name; then put back as they were
+    await p.evaluate(() => { localStorage.removeItem('vrHomeCam1080'); window.__app.test({ close: true }); window.__app.test({ open: 'Settings' }); }); await wait(900);
+    await p.evaluate(() => window.__app.test({ choose: 'set:hd' })); await wait(2000); await p.evaluate(() => window.__app.test({ choose: 'set:cam' })); await wait(3000);
+    { const c = await p.evaluate(() => window.__app.camNow()), hd = await p.evaluate(() => localStorage.getItem('vrHomeCam1080'));
+      await p.evaluate(() => window.__app.test({ choose: 'set:cam' })); await wait(3000); await p.evaluate(() => window.__app.test({ choose: 'set:hd' })); await wait(1500); const back = await p.evaluate(() => window.__app.camNow());
+      ok('Settings: Camera picture 1080p and Camera front, kept under VR Portal’s names; back again after', c.front && c.across === 68 && hd === 'true' && !back.front && back.switches === 4, { then: c, hd, back }); }
+    await p.evaluate(() => window.__app.test({ close: true })); await wait(500);
     // Try-out: this rebuild's list, one thing at a time; an answer is kept and goes out in the report's line
     await p.evaluate(() => window.__app.test({ open: 'Try-out' })); await wait(1500);
     await p.evaluate(() => window.__app.test({ choose: 'try:keep' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:skip' })); await wait(300); await p.evaluate(() => window.__app.test({ choose: 'try:remove' })); await wait(1300);
