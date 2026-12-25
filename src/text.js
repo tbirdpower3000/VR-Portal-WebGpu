@@ -14,9 +14,10 @@ const PX = 56, SPREAD = 8; // (each letter drawn 56 pixels to the em; the field 
 
 async function loadFace() {
   try {
-    if (typeof FontFace === 'undefined' || !self.fonts) return 'the phone\'s own (no font loading in this thread)';
+    const fonts = self.fonts || (self.document && self.document.fonts); /* (a headset's view runs on the page) */
+    if (typeof FontFace === 'undefined' || !fonts) return 'the phone\'s own (no font loading in this thread)';
     const faces = [500, 600].map((w) => new FontFace('Inter', 'url(' + INTER + 'inter-latin-' + w + '.woff2) format("woff2")', { weight: String(w) }));
-    for (const f of await Promise.all(faces.map((f) => f.load()))) self.fonts.add(f);
+    for (const f of await Promise.all(faces.map((f) => f.load()))) fonts.add(f);
     return 'Inter';
   } catch (e) { return 'the phone\'s own (Inter did not load)'; }
 }

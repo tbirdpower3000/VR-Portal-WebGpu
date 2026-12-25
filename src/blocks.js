@@ -15,13 +15,16 @@
 // to where you look, as VR Portal's own opening places it (R and DOWN below are its numbers), and shows it.
 // makeBlocks(THREE, VRE, room, cam) -> { app(), choose(id), open(), close(), on, aim(ray, blocked), act(), update(now), warm(render), where(), stats(), state }
 
-const R = 1.25, DOWN = 0.42; /* (as VR Portal's Blocks opens it: 1.25 m away, 0.42 m below the eyes) */
+const FAR = 1.25, LOW = 0.42; /* (as VR Portal's Blocks opens it: 1.25 m away, 0.42 m below the eyes) */
 
-export function makeBlocks(THREE, VRE, room, cam) {
+export function makeBlocks(THREE, VRE, room, cam, pointer3d = null) {
+  // (0.29.0) on a headset you point with a hand, held about as high as the table stood: there it is lower and nearer, and
+  // the line itself says whether it meets the table (pointer3d: the stand-in camera along that line)
+  const R = pointer3d ? 0.95 : FAR, DOWN = pointer3d ? 0.75 : LOW;
   const targets = [], made = [];
   const pointer = { add(t) { targets.push(t); return t; }, remove(t) { const i = targets.indexOf(t); if (i >= 0) targets.splice(i, 1); } };
   const mine = { add(o) { room.add(o); if (!(o.isGroup && o.children.length && o.children.every((c) => c.isLight))) made.push(o); return mine; }, remove(o) { room.remove(o); const i = made.indexOf(o); if (i >= 0) made.splice(i, 1); return mine; } }; /* (what it puts in the room, kept in sight of here: the table and its unseen patch) */
-  const b = VRE.blocks({ scene: mine, camera: cam, pointer, sound: null });
+  const b = VRE.blocks({ scene: mine, camera: pointer3d || cam, pointer, sound: null });
   const S = { opened: 0, hover: false, sure: 0, sureT: 0, shown: false };
   const show = (on) => { made.forEach((o) => { o.visible = on; }); S.shown = on; if (!on) S.hover = false; };
   // the table moved to straight ahead of where you look, as VR Portal's own opening places it
@@ -33,7 +36,7 @@ export function makeBlocks(THREE, VRE, room, cam) {
   };
   const api = {
     b, state: S,
-    open() { if (S.shown) return; if (!b.on) b.open(); else place(); show(true); S.opened++; S.sure = 0; },
+    open() { if (S.shown) return; if (!b.on) b.open(); else place(); if (pointer3d) place(); show(true); S.opened++; S.sure = 0; },
     close() { show(false); },
     get on() { return S.shown; },
     app() {
@@ -52,7 +55,7 @@ export function makeBlocks(THREE, VRE, room, cam) {
     // the window's place: to the right of the table and a little down, as VR Portal puts it
     where() { const yaw = (b.place ? b.place.yaw : 0) + (42 * Math.PI) / 180; return new THREE.Quaternion().setFromEuler(new THREE.Euler((-8 * Math.PI) / 180, -yaw, 0, 'YXZ')); },
     // is the ring on the table? (its unseen patch; the window in front of it comes first)
-    aim(ray, blocked) { const t = targets[0]; S.hover = !!(t && S.shown && !blocked && ray.intersectObject(t.object, false).length); return S.hover; },
+    aim(ray, blocked) { const t = targets[0]; if (pointer3d) { const a = S.shown && !blocked ? b.find() : null; return (S.hover = !!(a && (a.place || a.hit))); } S.hover = !!(t && S.shown && !blocked && ray.intersectObject(t.object, false).length); return S.hover; },
     act() { return S.shown ? b.act() : false; },
     update(now) { if (S.shown) b.update(now); },
     // before Start: the table made, a block of each colour put on it and drawn (their materials and programs made), the

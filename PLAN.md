@@ -202,3 +202,13 @@ Decided along the way:
   in VR Portal), Camera picture (720p or 1080p, asked of the camera that is open), Rest to pick. All kept under VR
   Portal's own names. Not here: VR Portal's other Settings (Hands, Two hands, Depth, Gestures, Floor lines, Finger
   brush, Show my hand, Lead the search, Dev view, Status, About, Tuning).
+- Meta Quest (0.29.0, the owner: "then make the Vr-portal work in the meta quest too"): WebXR in the headset's browser.
+  A WebXR session belongs to the page's own thread and three.js r178 draws it with WebGL only, so on a headset the drawing
+  file runs on the page (src/xr.js: which device, the session, a stand-in for the thread) and src/xr-view.js gives the
+  head, the eyes and the hands; the phone keeps its background thread and WebGPU. The session shows your room behind
+  (immersive-ar) where the headset can, so "My room" is the headset's own view of it and needs no camera. Controls are
+  Meta's own layout: point, trigger or A picks, B or Y back, X or menu Settings, sticks turn 45 degrees; a pinch picks with
+  bare hands. No lens fitting there: the headset does its own. Room measure takes your eye height from the headset's
+  floor. Left out for now: the games and Video (pages of their own beside the view, which a session does not show), the
+  Webcam and the Bird tracker (the phone's camera). Checked with Meta's emulator (tests/quest.test.cjs: 22 checks) and not
+  on a Quest; next: the owner's report from the headset (pictures a second, late share, comfort).

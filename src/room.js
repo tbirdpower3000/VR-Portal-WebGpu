@@ -38,6 +38,7 @@ export function makeRoom(THREE, scene, cam, saved, onSave) {
   const api = {
     state: R,
     get on() { return R.on; },
+    setEye(h) { if (h > 0.5 && Math.abs(h - R.h) > 0.005) { const was = R.h; R.h = +h.toFixed(3); rescale(was); } }, /* (a headset knows how high it is above the floor) */
     // the plan beside the window (win: the windows' current(): where it stands, how it faces, its size)
     place(win) { if (!win) return; const s = win.h * 0.8; plan.scale.set(s, s, 1); plan.quaternion.copy(win.quat); plan.position.copy(win.pos).add(new THREE.Vector3(win.w / 2 + 0.03 + s / 2, 0, 0).applyQuaternion(win.quat)); plan.updateMatrixWorld(true); },
     open() { R.on = true; posts.visible = true; plan.visible = true; R.said = 'Aim at the foot of a corner and pinch.'; sync(); },
@@ -45,10 +46,11 @@ export function makeRoom(THREE, scene, cam, saved, onSave) {
     // the ring is where it is: if that is below level, a mark is made there on the floor
     mark() {
       cam.updateMatrixWorld(); cam.getWorldDirection(f);
-      const down = -Math.asin(Math.max(-1, Math.min(1, f.y))), yaw = Math.atan2(f.x, -f.z);
+      const down = -Math.asin(Math.max(-1, Math.min(1, f.y))); let yaw = Math.atan2(f.x, -f.z);
       if (down < (4 * Math.PI) / 180) { R.said = 'Aim lower, at where the wall meets the floor.'; return false; }
       if (R.pts.length >= 12) { R.said = 'Twelve marks is the most.'; return false; }
-      const d = R.h / Math.tan(down);
+      // (from where the line starts: on a phone the middle of the home; on a headset, the controller's or hand's own place)
+      const o = cam.position, t = (R.h + o.y) / Math.sin(down), px = o.x + f.x * t, pz = o.z + f.z * t, d = Math.hypot(px, pz); yaw = Math.atan2(px, -pz);
       R.pts.push({ d: +d.toFixed(3), yaw: +yaw.toFixed(4), x: +(Math.sin(yaw) * d).toFixed(3), z: +(-Math.cos(yaw) * d).toFixed(3) });
       R.marks++; R.said = 'Corner ' + R.pts.length + ': ' + d.toFixed(2) + ' m away.'; sync(); return true;
     },

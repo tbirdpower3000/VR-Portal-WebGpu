@@ -21,8 +21,17 @@ function serve(map = { '/': root }) {
   return new Promise((res) => srv.listen(0, '127.0.0.1', () => res({ srv, base: 'http://127.0.0.1:' + srv.address().port })));
 }
 // the installed Chrome where there is one (the real graphics card, WebGPU); on GitHub, Playwright's own (WebGL)
-async function browser(extra = []) {
-  const { chromium } = playwright(), args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-webgpu', ...extra];
+// where jsDelivr cannot be reached, NPM_DIR (a node_modules folder holding the same versions) stands in for it
+const local = (b) => { const dir = process.env.NPM_DIR; if (!dir) return b; const make = b.newContext.bind(b);
+  b.newContext = async (o) => { const c = await make(o); await c.route('https://cdn.jsdelivr.net/npm/**', (r) => { const f = path.join(dir, new URL(r.request().url()).pathname.slice(5).replace(/@\d+\.\d+\.\d+/, '')), at = fs.existsSync(f) && fs.statSync(f).isDirectory() ? path.join(f, 'vision_bundle.mjs') : f;
+    return fs.existsSync(at) ? r.fulfill({ path: at, contentType: at.endsWith('.wasm') ? 'application/wasm' : 'text/javascript', headers: { 'access-control-allow-origin': '*' } }) : r.abort(); });
+    // (and VR Portal's own site from its folder, VRP_DIR)
+    const vrp = process.env.VRP_DIR; if (vrp) await c.route('https://tbirdpower3000.github.io/VR-Portal/**', (r) => { const f = path.join(vrp, decodeURIComponent(new URL(r.request().url()).pathname).replace('/VR-Portal/', '')); return fs.existsSync(f) && !fs.statSync(f).isDirectory() ? r.fulfill({ path: f, contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 404 }); });
+    return c; }; return b; };
+async function browser(extra = []) { return local(await launch(extra)); }
+// (NO_WEBGPU=1: WebGL, as on GitHub, where a newer browser offers WebGPU with no graphics card behind it)
+async function launch(extra) {
+  const { chromium } = playwright(), args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(process.env.NO_WEBGPU ? ['--disable-features=WebGPU'] : ['--enable-unsafe-webgpu']), ...extra];
   if (!process.env.CI) try { return await chromium.launch({ channel: 'chrome', args }); } catch (e) {}
   return chromium.launch({ args });
 }

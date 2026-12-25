@@ -5,10 +5,10 @@
 // makeTiles(THREE, VRE, scene, apps) -> { group, draw(i), restyle(), step(), aim(ray) -> index or -1, outline }
 // A change of style redraws one tile a picture (step), so it never holds up the view.
 
-const D = Math.PI / 180, R = 1.5, PER_ROW = 7, STEP = 16.2 * D, ROW = 11.6 * D;
+const D = Math.PI / 180, R = 1.5, STEP = 16.2 * D, ROW = 11.6 * D;
 const sizeAt = (deg) => 2 * R * Math.tan((deg * D) / 2);
 
-export function makeTiles(THREE, VRE, scene, apps) {
+export function makeTiles(THREE, VRE, scene, apps, PER_ROW = 7) {
   const TW = sizeAt(15), TH = sizeAt(10.5), geo = new THREE.PlaneGeometry(TW, TH), group = new THREE.Group(); scene.add(group);
   const rows = Math.ceil(apps.length / PER_ROW);
   apps.forEach((app, i) => {
