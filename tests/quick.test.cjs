@@ -1,5 +1,5 @@
 // The quick set: the most important checks, run before every push (node tests/quick.test.cjs) and on GitHub after it.
-// About two minutes. Three sessions, as the app is used:
+// About three minutes. Its sessions, as the app is used:
 //   1. landscape, the page turning the head by itself (?auto=1) and a made-up hand (?fakehand=1): ready before Start,
 //      drawing, tiles by VR Portal's code, a window opened by a pinch and closed by Close, every scene, a change of
 //      style, the 3D viewer, the Webcam's window; then the hand taken away: resting the ring picks, then a tap (the
@@ -9,6 +9,7 @@
 //   4. Blocks: blocks put down where the ring is (each one seen in the picture), taken away, undone, the table
 //      cleared on a second pick, kept under VR Portal's own name, put away with its window. And Paint: its sheet opens,
 //      a held pinch with the head turning draws a stroke, its Undo, Clear and Close tools work.
+//   5. a made-up Meta Quest (quest.test.cjs): Enter VR, pointing, the Quest's buttons, bare hands, leaving and coming back.
 // On this PC it uses the installed Chrome (the graphics card, WebGPU); on GitHub, Playwright's own browser, which
 // draws with WebGL in software: the limits below allow for that.
 'use strict';
@@ -198,8 +199,8 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
       await p.evaluate(() => { window.__app.test({ close: true }); window.__app.test({ open: 'Settings' }); }); await wait(900); const w0 = await W();
       await p.evaluate(() => window.__app.test({ choose: 'set:page:controls' })); await wait(1500); const w1 = await W();
       await p.evaluate(() => window.__app.test({ choose: 'set:hands' })); await wait(1300); const off = await p.evaluate(() => localStorage.getItem('vrHomeHands')), line = (await S(p)).setOpts || '';
-      await p.evaluate(() => window.__app.test({ choose: 'set:hands' })); await wait(500); await p.evaluate(() => window.__app.test({ choose: 'set:status' })); await wait(700); const w2 = await W();
-      await p.evaluate(() => window.__app.test({ choose: 'set:page:about' })); await wait(400); await p.evaluate(() => window.__app.test({ choose: 'set:aboutapp' })); await wait(700); const w3 = await W(), on = await p.evaluate(() => localStorage.getItem('vrHomeHands'));
+      await p.evaluate(() => window.__app.test({ choose: 'set:hands' })); await wait(500); await p.evaluate(() => window.__app.test({ choose: 'set:status' })); await wait(1500); const w2 = await W();
+      await p.evaluate(() => window.__app.test({ choose: 'set:page:about' })); await wait(400); await p.evaluate(() => window.__app.test({ choose: 'set:aboutapp' })); await wait(1500); const w3 = await W(), on = await p.evaluate(() => localStorage.getItem('vrHomeHands'));
       await p.evaluate(() => window.__app.test({ close: true })); await wait(400);
       ok('Settings: a front page of four sections, Controls with its switches, Hands off kept and reported, Status and About; each keeps the room rules', w0.open === 'Settings' && w0.layout.buttons.length <= 5 && w1.layout.buttons.length === 6 && off === 'false' && /hands off/.test(line) && on === 'true' && w2.open === 'Status' && w3.open === 'About' && [w0, w1, w2, w3].every((w) => rule2(w.layout)), { pages: [w0, w1, w2, w3].map((w) => w.open + ' ' + (w.layout ? w.layout.buttons.length : 0)), off, on, line }); }
     // a tool made here has the room to itself (0.28.0, the owner: "in their own windows without the tiles"): the tiles step away
@@ -266,6 +267,9 @@ ok('the version is in the README\'s list', !!VERSION && readme.includes('- ' + V
     const went = await p.waitForURL(/hvac-tools\/calc\//, { timeout: 8000 }).then(() => true, () => false);
     ok('a page that opens on its own (the HVAC calculator): its window offers Open, which leaves for that page', hw === 'HVAC calculator' && went, { window: hw, url: p.url().replace(base, '') });
     await ctx.close(); }
+
+  // ---- 5. a headset (Meta Quest, a made-up one): tests/quest.test.cjs ----
+  try { await require('./quest.test.cjs')(b, base, errs); } catch (e) { ok('the headset part ran to its end', false, e.message); }
 
   ok('no error on any page', errs.length === 0, errs.slice(0, 3).join(' | ') || null);
   await b.close(); srv.close();

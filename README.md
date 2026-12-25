@@ -37,8 +37,26 @@ side with VR Portal's own engine, every style matches it. The Water style's wate
 you turn, ripples when aimed at, and bursts over the window when a tile opens. Drawn side by side with VR Portal's own, each matches it to within one step of colour. The choices are
 shared with VR Portal.
 
+## On a Meta Quest
+
+Open the site in the headset's own browser (Meta Quest Browser) and press Enter VR. The app sees which device it is on and
+uses that device's own controls; on a phone nothing changes.
+
+- Point with a controller or a hand: a short beam shows the way and a ring sits where it lands.
+- The trigger, A, or a pinch picks. Held, it draws in Paint and turns a model in the 3D viewer; the grip turns a model too.
+- B or Y goes back. X or the menu button opens Settings.
+- Push either stick to the side to turn by 45 degrees. Recenter puts the home ahead of where you are.
+
+"My room" there is the headset's own view of your room. The 3D viewer, Blocks, Paint, Room measure, Surroundings,
+Recenter, HVAC and Settings work; the games, Video, the Webcam and the Bird tracker, which are built on a phone's camera
+or screen, are left out for now.
+
+It has been checked with Meta's headset emulator in a desktop browser, not on a real Quest, so its speed and comfort there
+are not known yet.
+
 ## Versions
 
+- 0.29.0: A first version for the Meta Quest: Enter VR in the headset's own browser, with the Quest's own controls (point and pull the trigger, or point and pinch with bare hands). The app sees which device it is on; the phone's view and controls are as they were. Checked with a headset emulator, not on a real Quest.
 - 0.28.0: Each tool (Blocks, Video, Paint, Room measure, Objects, 3D viewer, Bird tracker) now has the room to itself: the tiles step away while its window is open and come back when you close it. The home's own windows, such as Settings and Webcam, still open over the tiles. When the tiles come back, the tile under the ring is not opened until you look away from it and back. Fixed: Blocks no longer reopens its window three seconds after a Clear if you have closed it.
 - 0.27.0: Settings tidied into four sections (Controls, Look, Camera, About this app), each with only a few choices and a Back button. New choices, kept under VR Portal's own names: Hands (on or off), Show my hand, Finger brush (Paint), and Depth (the tile you aim at stands a little nearer). A Status page (pictures a second, the hand, the camera, the version) and an About page. A switch that is on now has a lighter face; gold is kept for the button you are aiming at.
 - 0.26.0: Settings, as VR Portal's: the style, Layout (the tiles in rows, or the Wall: Continue, Games and Tools panels

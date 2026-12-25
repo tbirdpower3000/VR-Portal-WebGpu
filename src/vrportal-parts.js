@@ -9,7 +9,7 @@ const SITE = 'https://tbirdpower3000.github.io/VR-Portal/v2/vr-engine.js'; // (w
 
 export async function loadVRPortal(THREE, saved = {}, onSave = () => {}, files = ALL) {
   const VRE = {}, D = Math.PI / 180;
-  const document = { createElement: () => new OffscreenCanvas(1, 1), fonts: self.fonts, currentScript: { src: SITE } };
+  const document = { createElement: () => new OffscreenCanvas(1, 1), fonts: self.fonts || (self.document && self.document.fonts), /* (a headset's view runs on the page) */ currentScript: { src: SITE } };
   const store = { get: (k, d) => (k in saved ? saved[k] : d), set: (k, v) => { saved[k] = v; onSave(k, v); } };
   VRE.store = store; /* (some parts ask for it by this name, as in VR Portal's engine: Blocks keeps its table so) */
   const texts = await Promise.all(files.map(async (f) => [f, await (await fetch(new URL('./vrportal/' + f, import.meta.url))).text()]));
